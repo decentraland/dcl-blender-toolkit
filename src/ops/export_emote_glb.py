@@ -198,7 +198,7 @@ class OBJECT_OT_export_emote_glb(bpy.types.Operator):
             prop_note += f" Skipped {skipped} prop rig(s) not paired with this emote."
         sizes = manifest()["fileSize"]
         # The item limit covers model, thumbnail and rarity image; the model alone gets the limit minus the headroom.
-        max_bytes = sizes["emoteBytes"] - sizes["modelHeadroomBytes"]
+        max_bytes = sizes["emoteBytes"] - sizes["emoteModelHeadroomBytes"]
         if file_size > max_bytes:
             self.report(
                 {"WARNING"},

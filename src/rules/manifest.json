@@ -1,5 +1,5 @@
 {
-  "version": "0.7.1",
+  "version": "0.8.8",
   "triangles": {
     "default": 1500,
     "perCategory": {
@@ -30,18 +30,21 @@
       "helmet",
       "hair"
     ],
-    "hiddenHeadLimit": 4000
+    "hiddenHeadLimit": 4000,
+    "warningMarginRatio": 0.1
   },
   "textures": {
     "default": 2,
     "skin": 5,
     "maxSize": 1024,
-    "facialMaxSize": 256
+    "facialMaxSize": 1024
   },
   "materials": {
     "default": 2,
+    "extraWithEmissionOrAlpha": 1,
     "skin": 5,
     "avatarSkinMat": "AvatarSkin_MAT",
+    "skinNameToken": "skin",
     "forbiddenMeshNamePatterns": [
       "_mouth",
       "_eyebrows",
@@ -57,7 +60,8 @@
     "wearableBytes": 3145728,
     "skinBytes": 9437184,
     "emoteBytes": 3145728,
-    "modelHeadroomBytes": 1048576,
+    "modelHeadroomBytes": 0,
+    "emoteModelHeadroomBytes": 0,
     "thumbnailBytes": 1048576,
     "thumbnailMaxSize": 1024,
     "smartWearableVideoBytes": 262144000,
@@ -127,7 +131,8 @@
     "propClipLengthToleranceSeconds": 0.0333333,
     "audioDurationToleranceSeconds": 0.5,
     "rootMotion": {
-      "horizontalErrorMeters": 1,
+      "horizontalWarnMeters": 1,
+      "horizontalErrorMeters": 1.5,
       "verticalWarnMeters": 1,
       "verticalErrorMeters": 4,
       "hipsPattern": "hips"
@@ -158,6 +163,24 @@
   },
   "hands": {
     "minHandWeightRatio": 0.5
+  },
+  "hides": {
+    "skinMustHide": [
+      "mask",
+      "eyewear",
+      "earring",
+      "tiara",
+      "top_head",
+      "hat",
+      "helmet"
+    ],
+    "headCoverLine": 1,
+    "hand": {
+      "minVertices": 12,
+      "pastWrist": 0.5,
+      "radius": 0.15
+    },
+    "longUpperBodyLine": 0.2
   },
   "thumbnail": {
     "minTransparentBorderRatio": 0.9,
@@ -331,6 +354,1664 @@
     "textCharactersPerToken": 3,
     "maxTextLength": 1200
   },
+  "representations": {
+    "maxEdgeGap": 0.2,
+    "comparedCategories": [
+      "upper_body",
+      "lower_body"
+    ],
+    "hipLine": 0.45,
+    "fittedCategories": []
+  },
+  "skinDeformation": {
+    "maxVertices": 100000,
+    "maxTriangles": 200000,
+    "maxJoints": 5000,
+    "maxPrimitives": 10000,
+    "bindPoseToleranceMeters": 0.01,
+    "offsetMatchMeters": 0.0001,
+    "jointOrder": {
+      "errorShare": 0.1
+    },
+    "stretch": {
+      "minRatio": 2,
+      "localGrowthMeters": 0.15,
+      "localMinEdges": 3,
+      "grossGrowthMeters": 0.15,
+      "grossEdgeShare": 0.02
+    },
+    "symmetry": {
+      "mirrorToleranceMeters": 0.004,
+      "centreBandMeters": 0.01,
+      "minVertices": 50,
+      "minMirroredShare": 0.8,
+      "minWeightDifference": 0.99,
+      "maxCellVertices": 16,
+      "warnShare": 0.05,
+      "errorShare": 0.25
+    },
+    "headFollow": {
+      "bone": "Avatar_Head",
+      "categories": [
+        "hat",
+        "helmet",
+        "mask",
+        "eyewear",
+        "hair",
+        "facial_hair"
+      ],
+      "minWeightShare": 0.5
+    },
+    "poses": [
+      {
+        "name": "arms-down",
+        "label": "with the arms down at the sides",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "z",
+            "degrees": -75
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "z",
+            "degrees": 75
+          }
+        ]
+      },
+      {
+        "name": "arms-raised",
+        "label": "with the arms raised overhead",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "z",
+            "degrees": 70
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "z",
+            "degrees": -70
+          }
+        ]
+      },
+      {
+        "name": "arms-forward",
+        "label": "with the arms reaching forward",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "y",
+            "degrees": -80
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "y",
+            "degrees": 80
+          },
+          {
+            "bone": "Avatar_LeftForeArm",
+            "axis": "y",
+            "degrees": -45
+          },
+          {
+            "bone": "Avatar_RightForeArm",
+            "axis": "y",
+            "degrees": 45
+          }
+        ]
+      },
+      {
+        "name": "crouch",
+        "label": "in a deep crouch",
+        "local": false,
+        "rotations": [
+          {
+            "bone": "Avatar_Spine",
+            "axis": "x",
+            "degrees": 30
+          },
+          {
+            "bone": "Avatar_LeftUpLeg",
+            "axis": "x",
+            "degrees": -95
+          },
+          {
+            "bone": "Avatar_RightUpLeg",
+            "axis": "x",
+            "degrees": -95
+          },
+          {
+            "bone": "Avatar_LeftLeg",
+            "axis": "x",
+            "degrees": 120
+          },
+          {
+            "bone": "Avatar_RightLeg",
+            "axis": "x",
+            "degrees": 120
+          },
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "z",
+            "degrees": -60
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "z",
+            "degrees": 60
+          }
+        ]
+      },
+      {
+        "name": "stride",
+        "label": "in a running stride",
+        "local": false,
+        "rotations": [
+          {
+            "bone": "Avatar_Spine",
+            "axis": "x",
+            "degrees": 10
+          },
+          {
+            "bone": "Avatar_Spine1",
+            "axis": "y",
+            "degrees": 12
+          },
+          {
+            "bone": "Avatar_LeftUpLeg",
+            "axis": "x",
+            "degrees": -55
+          },
+          {
+            "bone": "Avatar_LeftLeg",
+            "axis": "x",
+            "degrees": 50
+          },
+          {
+            "bone": "Avatar_RightUpLeg",
+            "axis": "x",
+            "degrees": 30
+          },
+          {
+            "bone": "Avatar_RightLeg",
+            "axis": "x",
+            "degrees": 70
+          },
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "z",
+            "degrees": -70
+          },
+          {
+            "bone": "Avatar_LeftArm",
+            "axis": "x",
+            "degrees": 40
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "z",
+            "degrees": 70
+          },
+          {
+            "bone": "Avatar_RightArm",
+            "axis": "x",
+            "degrees": -40
+          },
+          {
+            "bone": "Avatar_LeftForeArm",
+            "axis": "x",
+            "degrees": -60
+          },
+          {
+            "bone": "Avatar_RightForeArm",
+            "axis": "x",
+            "degrees": -60
+          }
+        ]
+      },
+      {
+        "name": "head-turn",
+        "label": "with the head turned to the side",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_Neck",
+            "axis": "y",
+            "degrees": 25
+          },
+          {
+            "bone": "Avatar_Head",
+            "axis": "y",
+            "degrees": 45
+          }
+        ]
+      },
+      {
+        "name": "head-nod",
+        "label": "with the head tilted down and to the side",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_Neck",
+            "axis": "x",
+            "degrees": 15
+          },
+          {
+            "bone": "Avatar_Head",
+            "axis": "x",
+            "degrees": 30
+          },
+          {
+            "bone": "Avatar_Head",
+            "axis": "z",
+            "degrees": 20
+          }
+        ]
+      },
+      {
+        "name": "torso-twist",
+        "label": "with the torso twisted and bent",
+        "local": true,
+        "rotations": [
+          {
+            "bone": "Avatar_Spine",
+            "axis": "y",
+            "degrees": 15
+          },
+          {
+            "bone": "Avatar_Spine1",
+            "axis": "y",
+            "degrees": 15
+          },
+          {
+            "bone": "Avatar_Spine2",
+            "axis": "y",
+            "degrees": 15
+          },
+          {
+            "bone": "Avatar_Spine1",
+            "axis": "x",
+            "degrees": 15
+          },
+          {
+            "bone": "Avatar_Spine2",
+            "axis": "z",
+            "degrees": 12
+          }
+        ]
+      }
+    ],
+    "rig": [
+      {
+        "name": "Avatar_Hips",
+        "parent": null,
+        "bindMatrix": [
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftUpLeg",
+        "parent": "Avatar_Hips",
+        "bindMatrix": [
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.009997,
+          0.000225,
+          0,
+          0,
+          0.000225,
+          0.009997,
+          0,
+          0.0891,
+          0.9373,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftLeg",
+        "parent": "Avatar_LeftUpLeg",
+        "bindMatrix": [
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.009997,
+          -0.000248,
+          0,
+          0,
+          -0.000248,
+          0.009997,
+          0,
+          0.0891,
+          0.488513,
+          0.010079,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftFoot",
+        "parent": "Avatar_LeftLeg",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.004352,
+          0.009003,
+          0,
+          0,
+          -0.009003,
+          -0.004352,
+          0,
+          0.0891,
+          0.081503,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftToeBase",
+        "parent": "Avatar_LeftFoot",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0.0891,
+          0.01888,
+          0.129547,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightUpLeg",
+        "parent": "Avatar_Hips",
+        "bindMatrix": [
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.009997,
+          0.000225,
+          0,
+          0,
+          0.000225,
+          0.009997,
+          0,
+          -0.0891,
+          0.9373,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightLeg",
+        "parent": "Avatar_RightUpLeg",
+        "bindMatrix": [
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.009997,
+          -0.000248,
+          0,
+          0,
+          -0.000248,
+          0.009997,
+          0,
+          -0.0891,
+          0.488513,
+          0.010079,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightFoot",
+        "parent": "Avatar_RightLeg",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          -0.004352,
+          0.009003,
+          0,
+          0,
+          -0.009003,
+          -0.004352,
+          0,
+          -0.0891,
+          0.081503,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightToeBase",
+        "parent": "Avatar_RightFoot",
+        "bindMatrix": [
+          0.01,
+          0,
+          -1.4e-05,
+          0,
+          1.4e-05,
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          -0.0891,
+          0.01888,
+          0.129547,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_Spine",
+        "parent": "Avatar_Hips",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1.07,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_Spine1",
+        "parent": "Avatar_Spine",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1.210785,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_Spine2",
+        "parent": "Avatar_Spine1",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1.351571,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftShoulder",
+        "parent": "Avatar_Spine2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.07,
+          1.465885,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftArm",
+        "parent": "Avatar_LeftShoulder",
+        "bindMatrix": [
+          -1.3e-05,
+          0.009993,
+          -0.000365,
+          0,
+          0.009993,
+          0,
+          -0.000366,
+          0,
+          -0.000365,
+          -0.000366,
+          -0.009987,
+          0,
+          0.177072,
+          1.465885,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftForeArm",
+        "parent": "Avatar_LeftArm",
+        "bindMatrix": [
+          -0.000115,
+          0.009992,
+          0.00037,
+          0,
+          0.009992,
+          0.000101,
+          0.000374,
+          0,
+          0.00037,
+          0.000374,
+          -0.009986,
+          0,
+          0.450127,
+          1.465887,
+          -0.009991,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHand",
+        "parent": "Avatar_LeftForeArm",
+        "bindMatrix": [
+          6.7e-05,
+          0.009921,
+          0.001252,
+          0,
+          0.009921,
+          -0.000223,
+          0.001233,
+          0,
+          0.001252,
+          0.001233,
+          -0.009844,
+          0,
+          0.717099,
+          1.468593,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandThumb1",
+        "parent": "Avatar_LeftHand",
+        "bindMatrix": [
+          0.001936,
+          0.009796,
+          0.000545,
+          0,
+          0.009429,
+          -0.002012,
+          0.002655,
+          0,
+          0.00271,
+          0,
+          -0.009626,
+          0,
+          0.747612,
+          1.449841,
+          0.051004,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandThumb2",
+        "parent": "Avatar_LeftHandThumb1",
+        "bindMatrix": [
+          -1.1e-05,
+          0.01,
+          -2e-06,
+          0,
+          0.009785,
+          1.1e-05,
+          0.00206,
+          0,
+          0.00206,
+          0,
+          -0.009785,
+          0,
+          0.772738,
+          1.44448,
+          0.058079,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandThumb3",
+        "parent": "Avatar_LeftHandThumb2",
+        "bindMatrix": [
+          -1.2e-05,
+          0.01,
+          -2e-06,
+          0,
+          0.009807,
+          1.2e-05,
+          0.001954,
+          0,
+          0.001954,
+          0,
+          -0.009807,
+          0,
+          0.800978,
+          1.444512,
+          0.064025,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandThumb4",
+        "parent": "Avatar_LeftHandThumb3",
+        "bindMatrix": [
+          -1.2e-05,
+          0.01,
+          -2e-06,
+          0,
+          0.009807,
+          1.2e-05,
+          0.001954,
+          0,
+          0.001954,
+          0,
+          -0.009807,
+          0,
+          0.827888,
+          1.444545,
+          0.069386,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandIndex1",
+        "parent": "Avatar_LeftHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009996,
+          0,
+          0.000284,
+          0,
+          0.000284,
+          0,
+          -0.009996,
+          0,
+          0.805319,
+          1.470866,
+          0.039512,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandIndex2",
+        "parent": "Avatar_LeftHandIndex1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009996,
+          0,
+          0.000271,
+          0,
+          0.000271,
+          0,
+          -0.009996,
+          0,
+          0.857137,
+          1.470866,
+          0.040984,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandIndex3",
+        "parent": "Avatar_LeftHandIndex2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009995,
+          0,
+          0.000321,
+          0,
+          0.000321,
+          0,
+          -0.009995,
+          0,
+          0.891276,
+          1.470866,
+          0.041909,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandIndex4",
+        "parent": "Avatar_LeftHandIndex3",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009995,
+          0,
+          0.000321,
+          0,
+          0.000321,
+          0,
+          -0.009995,
+          0,
+          0.912539,
+          1.470865,
+          0.042591,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandMiddle1",
+        "parent": "Avatar_LeftHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          1e-06,
+          0,
+          1e-06,
+          0,
+          -0.01,
+          0,
+          0.805198,
+          1.473877,
+          0.013611,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandMiddle2",
+        "parent": "Avatar_LeftHandMiddle1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.854959,
+          1.473877,
+          0.013614,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandMiddle3",
+        "parent": "Avatar_LeftHandMiddle2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          1e-06,
+          0,
+          1e-06,
+          0,
+          -0.01,
+          0,
+          0.893612,
+          1.473877,
+          0.013616,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandMiddle4",
+        "parent": "Avatar_LeftHandMiddle3",
+        "bindMatrix": [
+          0.002023,
+          0.009793,
+          0,
+          0,
+          0.009793,
+          -0.002023,
+          -4e-06,
+          0,
+          -4e-06,
+          0,
+          -0.01,
+          0,
+          0.913668,
+          1.473877,
+          0.013617,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandRing1",
+        "parent": "Avatar_LeftHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.808011,
+          1.472668,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandRing2",
+        "parent": "Avatar_LeftHandRing1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.848876,
+          1.472668,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandRing3",
+        "parent": "Avatar_LeftHandRing2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.881512,
+          1.472667,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandRing4",
+        "parent": "Avatar_LeftHandRing3",
+        "bindMatrix": [
+          0.002024,
+          0.009793,
+          0,
+          0,
+          0.009793,
+          -0.002024,
+          0,
+          0,
+          0,
+          0,
+          -0.01,
+          0,
+          0.902719,
+          1.472667,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandPinky1",
+        "parent": "Avatar_LeftHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009997,
+          0,
+          -0.000238,
+          0,
+          -0.000238,
+          0,
+          -0.009997,
+          0,
+          0.806768,
+          1.467023,
+          -0.040977,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandPinky2",
+        "parent": "Avatar_LeftHandPinky1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009997,
+          0,
+          -0.000228,
+          0,
+          -0.000228,
+          0,
+          -0.009997,
+          0,
+          0.841712,
+          1.467023,
+          -0.041809,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandPinky3",
+        "parent": "Avatar_LeftHandPinky2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          0.009997,
+          0,
+          -0.00025,
+          0,
+          -0.00025,
+          0,
+          -0.009997,
+          0,
+          0.865962,
+          1.467023,
+          -0.042362,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_LeftHandPinky4",
+        "parent": "Avatar_LeftHandPinky3",
+        "bindMatrix": [
+          0.002019,
+          0.009793,
+          0.000126,
+          0,
+          0.009733,
+          -0.002021,
+          0.001092,
+          0,
+          0.001095,
+          -9.8e-05,
+          -0.009939,
+          0,
+          0.883751,
+          1.467023,
+          -0.042807,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightShoulder",
+        "parent": "Avatar_Spine2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.07,
+          1.465885,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightArm",
+        "parent": "Avatar_RightShoulder",
+        "bindMatrix": [
+          1.3e-05,
+          0.009993,
+          -0.000365,
+          0,
+          -0.009993,
+          0,
+          -0.000366,
+          0,
+          -0.000365,
+          0.000366,
+          0.009987,
+          0,
+          -0.177072,
+          1.465885,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightForeArm",
+        "parent": "Avatar_RightArm",
+        "bindMatrix": [
+          0.000115,
+          0.009992,
+          0.00037,
+          0,
+          -0.009992,
+          0.000101,
+          0.000374,
+          0,
+          0.00037,
+          -0.000374,
+          0.009986,
+          0,
+          -0.450127,
+          1.465887,
+          -0.009991,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHand",
+        "parent": "Avatar_RightForeArm",
+        "bindMatrix": [
+          -6.7e-05,
+          0.009921,
+          0.001252,
+          0,
+          -0.009921,
+          -0.000223,
+          0.001233,
+          0,
+          0.001252,
+          -0.001233,
+          0.009844,
+          0,
+          -0.717099,
+          1.468592,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandThumb1",
+        "parent": "Avatar_RightHand",
+        "bindMatrix": [
+          -0.001937,
+          0.009796,
+          0.000545,
+          0,
+          -0.009429,
+          -0.002012,
+          0.002655,
+          0,
+          0.00271,
+          0,
+          0.009626,
+          0,
+          -0.747612,
+          1.449841,
+          0.051004,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandThumb2",
+        "parent": "Avatar_RightHandThumb1",
+        "bindMatrix": [
+          1.1e-05,
+          0.01,
+          -2e-06,
+          0,
+          -0.009785,
+          1.1e-05,
+          0.00206,
+          0,
+          0.00206,
+          0,
+          0.009785,
+          0,
+          -0.772737,
+          1.44448,
+          0.058079,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandThumb3",
+        "parent": "Avatar_RightHandThumb2",
+        "bindMatrix": [
+          1.2e-05,
+          0.01,
+          -2e-06,
+          0,
+          -0.009807,
+          1.2e-05,
+          0.001954,
+          0,
+          0.001954,
+          0,
+          0.009807,
+          0,
+          -0.800978,
+          1.444512,
+          0.064025,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandThumb4",
+        "parent": "Avatar_RightHandThumb3",
+        "bindMatrix": [
+          1.3e-05,
+          0.01,
+          -2e-06,
+          0,
+          -0.009807,
+          1.3e-05,
+          0.001954,
+          0,
+          0.001954,
+          0,
+          0.009807,
+          0,
+          -0.827888,
+          1.444545,
+          0.069386,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandIndex1",
+        "parent": "Avatar_RightHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009996,
+          0,
+          0.000284,
+          0,
+          0.000284,
+          0,
+          0.009996,
+          0,
+          -0.805319,
+          1.470865,
+          0.039512,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandIndex2",
+        "parent": "Avatar_RightHandIndex1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009996,
+          0,
+          0.000271,
+          0,
+          0.000271,
+          0,
+          0.009996,
+          0,
+          -0.857136,
+          1.470865,
+          0.040984,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandIndex3",
+        "parent": "Avatar_RightHandIndex2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009995,
+          0,
+          0.000321,
+          0,
+          0.000321,
+          0,
+          0.009995,
+          0,
+          -0.891275,
+          1.470866,
+          0.041909,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandIndex4",
+        "parent": "Avatar_RightHandIndex3",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009995,
+          0,
+          0.000321,
+          0,
+          0.000321,
+          0,
+          0.009995,
+          0,
+          -0.912538,
+          1.470865,
+          0.042591,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandMiddle1",
+        "parent": "Avatar_RightHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          1e-06,
+          0,
+          1e-06,
+          0,
+          0.01,
+          0,
+          -0.805198,
+          1.473877,
+          0.013611,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandMiddle2",
+        "parent": "Avatar_RightHandMiddle1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.854958,
+          1.473877,
+          0.013614,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandMiddle3",
+        "parent": "Avatar_RightHandMiddle2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          1e-06,
+          0,
+          1e-06,
+          0,
+          0.01,
+          0,
+          -0.893611,
+          1.473877,
+          0.013616,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandMiddle4",
+        "parent": "Avatar_RightHandMiddle3",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          1e-06,
+          0,
+          1e-06,
+          0,
+          0.01,
+          0,
+          -0.913667,
+          1.473877,
+          0.013617,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandRing1",
+        "parent": "Avatar_RightHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.808011,
+          1.472668,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandRing2",
+        "parent": "Avatar_RightHandRing1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.848876,
+          1.472667,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandRing3",
+        "parent": "Avatar_RightHandRing2",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.881511,
+          1.472668,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandRing4",
+        "parent": "Avatar_RightHandRing3",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.01,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          -0.902719,
+          1.472667,
+          -0.014983,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandPinky1",
+        "parent": "Avatar_RightHand",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009997,
+          0,
+          -0.000238,
+          0,
+          -0.000238,
+          0,
+          0.009997,
+          0,
+          -0.806768,
+          1.467023,
+          -0.040977,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandPinky2",
+        "parent": "Avatar_RightHandPinky1",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009997,
+          0,
+          -0.000228,
+          0,
+          -0.000228,
+          0,
+          0.009997,
+          0,
+          -0.841711,
+          1.467023,
+          -0.041809,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandPinky3",
+        "parent": "Avatar_RightHandPinky2",
+        "bindMatrix": [
+          1e-06,
+          0.01,
+          0,
+          0,
+          -0.009997,
+          1e-06,
+          -0.00025,
+          0,
+          -0.00025,
+          0,
+          0.009997,
+          0,
+          -0.865962,
+          1.467023,
+          -0.042362,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_RightHandPinky4",
+        "parent": "Avatar_RightHandPinky3",
+        "bindMatrix": [
+          0,
+          0.01,
+          0,
+          0,
+          -0.009997,
+          0,
+          -0.00025,
+          0,
+          -0.00025,
+          0,
+          0.009997,
+          0,
+          -0.883751,
+          1.467024,
+          -0.042807,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_Neck",
+        "parent": "Avatar_Spine2",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1.492356,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Avatar_Head",
+        "parent": "Avatar_Neck",
+        "bindMatrix": [
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          0,
+          0,
+          0.01,
+          0,
+          0,
+          1.734713,
+          0,
+          1
+        ]
+      }
+    ]
+  },
   "renderValid": {
     "minSubjectRatio": 0.0005,
     "warnSubjectRatio": 0.02,
@@ -368,6 +2049,10 @@
     {
       "topic": "self hide/replace (M-12)",
       "note": "Downgraded to warning 2026-09-09: committee-approved items (e.g. 0xae473ded\u2026:0) carry self-referencing hides/replaces and work in-world \u2014 the engine ignores them (replaces deprecated by ADR-239)."
+    },
+    {
+      "topic": "skin hides (M-12)",
+      "note": "A warning since 2026-11-23: curators ask every skin to hide all accessory slots, but 7 of the 22 skins approved since they started asking (23 Oct 2026) hide none or miss one, and 337 of the 400 most recent approved skins do."
     },
     {
       "topic": "animations/shape keys in wearable GLBs (M-13)",

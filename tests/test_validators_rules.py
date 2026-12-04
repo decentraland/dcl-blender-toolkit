@@ -85,7 +85,7 @@ class TestWearableLimits:
         ],
     )
     def test_known_budgets(self, identifier, triangles):
-        # Values as of rules 0.7.x: a sync that changes them must update this table on purpose.
+        # Values as of rules 0.8.x: a sync that changes them must update this table on purpose.
         assert avatar_limitations.wearable_limits(identifier)["triangles"] == triangles
 
     def test_every_type_has_a_category_the_rule_book_knows(self):
@@ -116,3 +116,125 @@ class TestWearableLimits:
     def test_unknown_type_is_an_error(self):
         with pytest.raises(KeyError):
             avatar_limitations.wearable_limits("CAPE")
+
+
+def socket(value, linked=False):
+    return SimpleNamespace(default_value=value, is_linked=linked)
+
+
+def node(node_type, inputs=None, **extra):
+    return SimpleNamespace(type=node_type, inputs=inputs or {}, **extra)
+
+
+def material(*nodes, use_nodes=True, leftover=()):
+    """A material stub whose (type, {input: socket}) nodes all feed the active output; `leftover` nodes feed nothing."""
+    connected = [node(node_type, inputs) for node_type, inputs in nodes]
+    surface = SimpleNamespace(
+        default_value=None, is_linked=True, links=[SimpleNamespace(from_node=n) for n in connected]
+    )
+    output = node("OUTPUT_MATERIAL", {"Surface": surface}, is_active_output=True)
+    unused = [node(node_type, inputs) for node_type, inputs in leftover]
+    return SimpleNamespace(use_nodes=use_nodes, node_tree=SimpleNamespace(nodes=[output, *connected, *unused]))
+
+
+class TestRootMotion:
+    @pytest.fixture
+    def limits(self):
+        return rules.manifest()["emote"]["rootMotion"]
+
+    def test_inside_the_area_passes(self, limits):
+        assert validate_emote.root_motion_findings(limits["horizontalWarnMeters"], 0, limits, strict_mode=True) == []
+
+    def test_a_little_past_the_radius_warns_even_in_strict_mode(self, limits):
+        between = (limits["horizontalWarnMeters"] + limits["horizontalErrorMeters"]) / 2
+        [(message, is_error)] = validate_emote.root_motion_findings(between, 0, limits, strict_mode=True)
+        assert not is_error and "a curator decides" in message
+
+    def test_past_the_error_limit_fails_in_strict_mode(self, limits):
+        far = limits["horizontalErrorMeters"] + 0.1
+        [(_message, is_error)] = validate_emote.root_motion_findings(far, 0, limits, strict_mode=True)
+        assert is_error
+        [(_message, is_error)] = validate_emote.root_motion_findings(far, 0, limits, strict_mode=False)
+        assert not is_error
+
+    def test_vertical_keeps_its_warning_and_error_bands(self, limits):
+        [(_m, warn)] = validate_emote.root_motion_findings(0, limits["verticalWarnMeters"] + 0.1, limits, True)
+        [(_m, error)] = validate_emote.root_motion_findings(0, limits["verticalErrorMeters"] + 0.1, limits, True)
+        assert (warn, error) == (False, True)
+
+
+class TestMaterialRules:
+    def test_any_material_named_skin_is_left_out(self):
+        assert avatar_limitations.is_skin_material("AvatarSkin_MAT")
+        assert avatar_limitations.is_skin_material("AvatarSkin_MAT.001")
+        assert avatar_limitations.is_skin_material("my_SKIN")
+        assert not avatar_limitations.is_skin_material("Jacket")
+        assert not avatar_limitations.is_skin_material("Jacket", token="")
+
+    def test_emission_or_transparency_allows_one_more_material(self):
+        materials = rules.manifest()["materials"]
+        assert avatar_limitations.material_limit("HAT", False) == materials["default"]
+        assert (
+            avatar_limitations.material_limit("HAT", True)
+            == materials["default"] + materials["extraWithEmissionOrAlpha"]
+        )
+        assert avatar_limitations.material_limit("SKIN", True) == materials["skin"]
+
+    def test_emission_needs_a_lit_colour_and_strength(self):
+        glowing = material(
+            ("BSDF_PRINCIPLED", {"Emission Color": socket((1, 0.5, 0, 1)), "Emission Strength": socket(1.0)})
+        )
+        black = material(
+            ("BSDF_PRINCIPLED", {"Emission Color": socket((0, 0, 0, 1)), "Emission Strength": socket(1.0)})
+        )
+        off = material(("BSDF_PRINCIPLED", {"Emission Color": socket((1, 1, 1, 1)), "Emission Strength": socket(0.0)}))
+        textured = material(("BSDF_PRINCIPLED", {"Emission Color": socket((0, 0, 0, 1), linked=True)}))
+        shader = material(("EMISSION", {"Color": socket((1, 1, 1, 1)), "Strength": socket(2.0)}))
+        assert [avatar_limitations.is_emissive(m) for m in (glowing, black, off, textured, shader)] == [
+            True,
+            False,
+            False,
+            True,
+            True,
+        ]
+        assert not avatar_limitations.is_emissive(material(use_nodes=False))
+
+    def test_only_nodes_feeding_the_output_count(self):
+        glowing = ("BSDF_PRINCIPLED", {"Emission Color": socket((1, 1, 1, 1)), "Emission Strength": socket(1.0)})
+        assert not avatar_limitations.is_emissive(material(leftover=[glowing]))
+        assert not avatar_limitations.is_transparent(material(leftover=[("BSDF_PRINCIPLED", {"Alpha": socket(0.2)})]))
+
+    def test_an_emission_node_overrides_principled_emission(self):
+        glowing = ("BSDF_PRINCIPLED", {"Emission Color": socket((1, 1, 1, 1)), "Emission Strength": socket(1.0)})
+        black = ("EMISSION", {"Color": socket((0, 0, 0, 1)), "Strength": socket(1.0)})
+        assert not avatar_limitations.is_emissive(material(black, glowing))
+
+    def test_emission_inside_a_node_group_counts(self):
+        emission = node("EMISSION", {"Color": socket((1, 1, 1, 1)), "Strength": socket(1.0)})
+        out = node("GROUP_OUTPUT", {"Shader": SimpleNamespace(links=[SimpleNamespace(from_node=emission)])})
+        group = ("GROUP", {})
+        mat = material(group)
+        mat.node_tree.nodes[1].node_tree = SimpleNamespace(nodes=[out, emission])
+        assert avatar_limitations.is_emissive(mat)
+
+    def test_transparency_reads_the_principled_alpha(self):
+        assert avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(0.5)})))
+        assert avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0, linked=True)})))
+        assert not avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0)})))
+
+
+class TestUsageIcon:
+    def test_the_warning_band_is_not_an_error(self):
+        assert avatar_limitations.usage_icon(1500, 1500, 150) == "WARNING_LARGE"
+        assert avatar_limitations.usage_icon(1650, 1500, 150) == "WARNING_LARGE"
+        assert avatar_limitations.usage_icon(1651, 1500, 150) == "ERROR"
+        assert avatar_limitations.usage_icon(3, 2) == "ERROR"
+        assert avatar_limitations.usage_icon(1, 2) == "CHECKMARK"
+        assert avatar_limitations.usage_icon(1, 0) == "INFO"
+
+
+class TestTriangleMargin:
+    def test_margin_is_the_ratio_of_the_budget_rounded_down(self):
+        ratio = rules.manifest()["triangles"]["warningMarginRatio"]
+        assert avatar_limitations.triangle_margin(1500) == int(1500 * ratio)
+        assert avatar_limitations.triangle_margin(505) == int(505 * ratio)
