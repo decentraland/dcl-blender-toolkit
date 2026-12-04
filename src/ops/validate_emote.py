@@ -226,7 +226,8 @@ def run_emote_validation(context):
 
     # Approximate root motion, measured on a hips-like bone rather than the exported hips track.
     marker = None
-    for marker_name in ("CTRL_Avatar_UpperBody", "Avatar_Hips", "Hips"):
+    # The distance is absolute, so measure the exported bone the rule book reads, not a control bone offset from it.
+    for marker_name in ("Avatar_Hips", "Hips", "CTRL_Avatar_UpperBody"):
         marker = armature.pose.bones.get(marker_name)
         if marker:
             break

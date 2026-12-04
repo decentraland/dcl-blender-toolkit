@@ -70,15 +70,38 @@ def _lit(socket):
     return any(channel > 0 for channel in list(value)[:3]) if hasattr(value, "__len__") else value > 0
 
 
-def is_emissive(material):
-    """Approximates the rule book's non-black emissive factor from the shader nodes the glTF exporter reads."""
+def _exported_nodes(material):
+    """Shader nodes feeding the active Material Output, node groups included: what the glTF exporter reads."""
     if not material.use_nodes or not material.node_tree:
-        return False
-    for node in material.node_tree.nodes:
-        if node.type == "EMISSION":
-            if _lit(_socket(node, "Color")) and _lit(_socket(node, "Strength")):
-                return True
-        elif node.type == "BSDF_PRINCIPLED":
+        return []
+    tree = material.node_tree
+    outputs = [node for node in tree.nodes if node.type == "OUTPUT_MATERIAL"]
+    output = next((node for node in outputs if getattr(node, "is_active_output", True)), None)
+    if output is None:
+        return []
+    found, seen, stack = [], set(), [output]
+    while stack:
+        node = stack.pop(0)
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        found.append(node)
+        if node.type == "GROUP" and getattr(node, "node_tree", None):
+            stack.extend(inner for inner in node.node_tree.nodes if inner.type == "GROUP_OUTPUT")
+        for socket in node.inputs.values():
+            stack.extend(link.from_node for link in getattr(socket, "links", ()))
+    return found
+
+
+def is_emissive(material):
+    """Approximates the rule book's non-black emissive factor: the exporter takes the first Emission node over
+    Principled emission."""
+    nodes = _exported_nodes(material)
+    emission = next((node for node in nodes if node.type == "EMISSION"), None)
+    if emission is not None:
+        return _lit(_socket(emission, "Color")) and _lit(_socket(emission, "Strength"))
+    for node in nodes:
+        if node.type == "BSDF_PRINCIPLED":
             strength = _socket(node, "Emission Strength")
             if _lit(_socket(node, "Emission Color", "Emission")) and (strength is None or _lit(strength)):
                 return True
@@ -87,9 +110,7 @@ def is_emissive(material):
 
 def is_transparent(material):
     """The glTF exporter writes alpha blend or cutout when the Principled BSDF alpha is linked or below 1."""
-    if not material.use_nodes or not material.node_tree:
-        return False
-    for node in material.node_tree.nodes:
+    for node in _exported_nodes(material):
         if node.type == "BSDF_PRINCIPLED":
             alpha = _socket(node, "Alpha")
             if alpha is not None and (alpha.is_linked or alpha.default_value < 1):
@@ -103,6 +124,17 @@ def material_limit(wearable_type, emission_or_alpha):
     if WEARABLE_TYPES[wearable_type][1] == "skin":
         return materials["skin"]
     return materials["default"] + (materials["extraWithEmissionOrAlpha"] if emission_or_alpha else 0)
+
+
+def usage_icon(current, limit, margin=0):
+    """Over the limit plus the warning margin is rejected; within the margin the rule book only warns."""
+    if limit == 0:
+        return "INFO"
+    if current > limit + margin:
+        return "ERROR"
+    if current > limit or current >= 0.8 * limit:
+        return "WARNING_LARGE"
+    return "CHECKMARK"
 
 
 def triangle_margin(limit):
@@ -152,8 +184,10 @@ class OBJECT_OT_avatar_limitations(bpy.types.Operator):
         emission_or_alpha = False
         for obj in bpy.context.selected_objects:
             if obj.type == "MESH" and obj.data:
-                for slot in obj.material_slots:
-                    if slot.material and not is_skin_material(slot.material.name):
+                # the exporter drops materials no face uses
+                used = {polygon.material_index for polygon in obj.data.polygons}
+                for index, slot in enumerate(obj.material_slots):
+                    if index in used and slot.material and not is_skin_material(slot.material.name):
                         materials_used.add(slot.material.name)
                         emission_or_alpha = (
                             emission_or_alpha or is_emissive(slot.material) or is_transparent(slot.material)
@@ -285,29 +319,19 @@ class OBJECT_OT_avatar_limitations(bpy.types.Operator):
             materials_pct = self._get_percentage(current_usage["materials"], limitations["materials"])
             textures_pct = self._get_percentage(current_usage["textures"], limitations["textures"])
 
-            # Color coding for usage levels
-            def get_icon(percentage_str):
-                if percentage_str == "N/A":
-                    return "INFO"
-                pct = float(percentage_str.replace("%", ""))
-                if pct >= 100:
-                    return "ERROR"
-                elif pct >= 80:
-                    return "WARNING_LARGE"
-                else:
-                    return "CHECKMARK"
-
             col.label(
                 text=f"Triangles: {current_usage['triangles']:,} / {limitations['triangles']:,} ({triangles_pct}%)",
-                icon=get_icon(triangles_pct),
+                icon=usage_icon(
+                    current_usage["triangles"], limitations["triangles"], triangle_margin(limitations["triangles"])
+                ),
             )
             col.label(
                 text=f"Materials: {current_usage['materials']} / {limitations['materials']} ({materials_pct}%)",
-                icon=get_icon(materials_pct),
+                icon=usage_icon(current_usage["materials"], limitations["materials"]),
             )
             col.label(
                 text=f"Textures: {current_usage['textures']} / {limitations['textures']} ({textures_pct}%)",
-                icon=get_icon(textures_pct),
+                icon=usage_icon(current_usage["textures"], limitations["textures"]),
             )
 
             layout.separator()

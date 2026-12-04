@@ -122,10 +122,19 @@ def socket(value, linked=False):
     return SimpleNamespace(default_value=value, is_linked=linked)
 
 
-def material(*nodes, use_nodes=True):
-    """A material stub whose node tree holds (type, {input name: socket}) nodes."""
-    tree = SimpleNamespace(nodes=[SimpleNamespace(type=node_type, inputs=inputs) for node_type, inputs in nodes])
-    return SimpleNamespace(use_nodes=use_nodes, node_tree=tree)
+def node(node_type, inputs=None, **extra):
+    return SimpleNamespace(type=node_type, inputs=inputs or {}, **extra)
+
+
+def material(*nodes, use_nodes=True, leftover=()):
+    """A material stub whose (type, {input: socket}) nodes all feed the active output; `leftover` nodes feed nothing."""
+    connected = [node(node_type, inputs) for node_type, inputs in nodes]
+    surface = SimpleNamespace(
+        default_value=None, is_linked=True, links=[SimpleNamespace(from_node=n) for n in connected]
+    )
+    output = node("OUTPUT_MATERIAL", {"Surface": surface}, is_active_output=True)
+    unused = [node(node_type, inputs) for node_type, inputs in leftover]
+    return SimpleNamespace(use_nodes=use_nodes, node_tree=SimpleNamespace(nodes=[output, *connected, *unused]))
 
 
 class TestRootMotion:
@@ -190,10 +199,38 @@ class TestMaterialRules:
         ]
         assert not avatar_limitations.is_emissive(material(use_nodes=False))
 
+    def test_only_nodes_feeding_the_output_count(self):
+        glowing = ("BSDF_PRINCIPLED", {"Emission Color": socket((1, 1, 1, 1)), "Emission Strength": socket(1.0)})
+        assert not avatar_limitations.is_emissive(material(leftover=[glowing]))
+        assert not avatar_limitations.is_transparent(material(leftover=[("BSDF_PRINCIPLED", {"Alpha": socket(0.2)})]))
+
+    def test_an_emission_node_overrides_principled_emission(self):
+        glowing = ("BSDF_PRINCIPLED", {"Emission Color": socket((1, 1, 1, 1)), "Emission Strength": socket(1.0)})
+        black = ("EMISSION", {"Color": socket((0, 0, 0, 1)), "Strength": socket(1.0)})
+        assert not avatar_limitations.is_emissive(material(black, glowing))
+
+    def test_emission_inside_a_node_group_counts(self):
+        emission = node("EMISSION", {"Color": socket((1, 1, 1, 1)), "Strength": socket(1.0)})
+        out = node("GROUP_OUTPUT", {"Shader": SimpleNamespace(links=[SimpleNamespace(from_node=emission)])})
+        group = ("GROUP", {})
+        mat = material(group)
+        mat.node_tree.nodes[1].node_tree = SimpleNamespace(nodes=[out, emission])
+        assert avatar_limitations.is_emissive(mat)
+
     def test_transparency_reads_the_principled_alpha(self):
         assert avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(0.5)})))
         assert avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0, linked=True)})))
         assert not avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0)})))
+
+
+class TestUsageIcon:
+    def test_the_warning_band_is_not_an_error(self):
+        assert avatar_limitations.usage_icon(1500, 1500, 150) == "WARNING_LARGE"
+        assert avatar_limitations.usage_icon(1650, 1500, 150) == "WARNING_LARGE"
+        assert avatar_limitations.usage_icon(1651, 1500, 150) == "ERROR"
+        assert avatar_limitations.usage_icon(3, 2) == "ERROR"
+        assert avatar_limitations.usage_icon(1, 2) == "CHECKMARK"
+        assert avatar_limitations.usage_icon(1, 0) == "INFO"
 
 
 class TestTriangleMargin:
