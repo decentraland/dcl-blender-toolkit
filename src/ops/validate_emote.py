@@ -17,6 +17,49 @@ from .emote_utils import (
 )
 
 
+def root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
+    """(message, is_error) per root-motion finding, in the rule book's bands: horizontal from the area's centre axis."""
+    approx = "(approximate: measured on the rig's hips bone, the Builder measures the exported hips track)"
+    horizontal_warn = root_motion["horizontalWarnMeters"]
+    horizontal_limit = root_motion["horizontalErrorMeters"]
+    vertical_warn = root_motion["verticalWarnMeters"]
+    vertical_limit = root_motion["verticalErrorMeters"]
+    findings = []
+    if max_horizontal > horizontal_limit:
+        findings.append(
+            (
+                f"Hips get ~{max_horizontal:.2f}m from the centre of the animation area; emotes must stay within "
+                f"{horizontal_warn:g}m of it, and up to {horizontal_limit:g}m is accepted with a warning {approx}.",
+                strict_mode,
+            )
+        )
+    elif max_horizontal > horizontal_warn:
+        findings.append(
+            (
+                f"Hips get ~{max_horizontal:.2f}m from the centre of the animation area; emotes should stay within "
+                f"{horizontal_warn:g}m of it. Up to {horizontal_limit:g}m is accepted when the motion has a reason, "
+                f"a curator decides {approx}.",
+                False,
+            )
+        )
+    if max_vertical > vertical_limit:
+        findings.append(
+            (
+                f"Vertical displacement reaches ~{max_vertical:.2f}m; the limit is {vertical_limit:g}m {approx}.",
+                strict_mode,
+            )
+        )
+    elif max_vertical > vertical_warn:
+        findings.append(
+            (
+                f"Vertical displacement reaches ~{max_vertical:.2f}m; more than {vertical_warn:g}m reads as leaving "
+                f"the ground {approx}.",
+                False,
+            )
+        )
+    return findings
+
+
 def _missing_boundary_channels(action, pose_bones, start_frame, end_frame):
     """Return "bone:channel" entries lacking a key on the first or last emote frame."""
     missing = []
@@ -202,34 +245,16 @@ def run_emote_validation(context):
                 position = armature.matrix_world.translation.copy()
             if reference is None:
                 reference = position.copy()
-            dx = position.x - reference.x
-            dy = position.y - reference.y
-            dz = position.z - reference.z
-            max_horizontal = max(max_horizontal, math.sqrt(dx * dx + dy * dy))
-            max_vertical = max(max_vertical, abs(dz))
+            # Blender is Z-up: the rule book's distance from the vertical axis through the origin is hypot(x, y).
+            max_horizontal = max(max_horizontal, math.hypot(position.x, position.y))
+            max_vertical = max(max_vertical, abs(position.z - reference.z))
     finally:
         context.scene.frame_set(original_frame)
 
     result["metrics"]["max_horizontal_m"] = round(max_horizontal, 4)
     result["metrics"]["max_vertical_m"] = round(max_vertical, 4)
-    horizontal_limit = root_motion["horizontalErrorMeters"]
-    vertical_warn = root_motion["verticalWarnMeters"]
-    vertical_limit = root_motion["verticalErrorMeters"]
-    approx = "(approximate: measured on the rig's hips bone, the Builder measures the exported hips track)"
-    if max_horizontal > horizontal_limit:
-        push(
-            f"Horizontal displacement reaches ~{max_horizontal:.2f}m; emotes must stay within {horizontal_limit:g}m {approx}.",
-            is_error=strict_mode,
-        )
-    if max_vertical > vertical_limit:
-        push(
-            f"Vertical displacement reaches ~{max_vertical:.2f}m; the limit is {vertical_limit:g}m {approx}.",
-            is_error=strict_mode,
-        )
-    elif max_vertical > vertical_warn:
-        push(
-            f"Vertical displacement reaches ~{max_vertical:.2f}m; more than {vertical_warn:g}m reads as leaving the ground {approx}."
-        )
+    for message, is_error in root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
+        push(message, is_error=is_error)
 
     if not result["errors"] and not result["warnings"]:
         result["info"].append("Validation passed. Emote is ready for export.")
@@ -269,7 +294,7 @@ class OBJECT_OT_validate_emote(bpy.types.Operator):
         box.label(text=f"Frame Length: {metrics.get('frame_length', '-')}")
         box.label(text=f"Last Key: {metrics.get('duration_s', '-')} s")
         box.label(text=f"Active Action: {metrics.get('active_action', '-')}")
-        box.label(text=f"Max Horizontal Offset: {metrics.get('max_horizontal_m', '-')} m")
+        box.label(text=f"Max Distance From Centre: {metrics.get('max_horizontal_m', '-')} m")
         box.label(text=f"Max Vertical Offset: {metrics.get('max_vertical_m', '-')} m")
         if metrics.get("prop_armature_count"):
             box.label(

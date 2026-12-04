@@ -46,16 +46,23 @@ class TestProvenance:
 
     def test_manifest_has_the_blocks_the_validators_read(self, rules):
         manifest = rules.manifest()
-        assert {"default", "perCategory", "hiddenHandsBudget", "headSlots", "hiddenHeadLimit"} <= set(
-            manifest["triangles"]
-        )
+        assert {
+            "default",
+            "perCategory",
+            "hiddenHandsBudget",
+            "headSlots",
+            "hiddenHeadLimit",
+            "warningMarginRatio",
+        } <= set(manifest["triangles"])
         assert {"default", "skin", "maxSize"} <= set(manifest["textures"])
-        assert {"default", "skin", "avatarSkinMat"} <= set(manifest["materials"])
+        assert {"default", "skin", "avatarSkinMat", "skinNameToken", "extraWithEmissionOrAlpha"} <= set(
+            manifest["materials"]
+        )
         assert {"expectedFps", "fpsTolerance", "maxDurationSeconds", "rootMotion"} <= set(manifest["emote"])
-        assert {"horizontalErrorMeters", "verticalWarnMeters", "verticalErrorMeters"} <= set(
+        assert {"horizontalWarnMeters", "horizontalErrorMeters", "verticalWarnMeters", "verticalErrorMeters"} <= set(
             manifest["emote"]["rootMotion"]
         )
-        assert {"emoteBytes", "modelHeadroomBytes"} <= set(manifest["fileSize"])
+        assert {"emoteBytes", "emoteModelHeadroomBytes"} <= set(manifest["fileSize"])
         assert re.fullmatch(r"\d+\.\d+\.\d+", rules.rules_version())
 
 
@@ -99,7 +106,7 @@ class TestValidatorsReadTheManifest:
 
     def test_export_size_limit_comes_from_the_manifest(self):
         source = read_source(os.path.join(SRC_DIR, "ops", "export_emote_glb.py"))
-        assert 'manifest()["fileSize"]' in source and 'sizes["emoteBytes"] - sizes["modelHeadroomBytes"]' in source
+        assert 'manifest()["fileSize"]' in source and 'sizes["emoteBytes"] - sizes["emoteModelHeadroomBytes"]' in source
         assert "file_size > 1024 * 1024" not in source
 
     def test_fps_is_compared_with_the_tolerance(self):
