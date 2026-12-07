@@ -24,6 +24,9 @@ def rules_version():
 def triangle_limit(category, hides=()):
     """Mirror of the rule book's effectiveTriangleLimit: hidden slots add their budget, head hiders cap at the helmet limit."""
     tris = manifest()["triangles"]
+    if category == "skin":
+        # a skin keeps its own budget whatever it hides
+        hides = ()
     hides_head = "head" in hides
     hidden = set(hides) | (set(tris["headSlots"]) if hides_head else set())
     hidden.discard(category)
