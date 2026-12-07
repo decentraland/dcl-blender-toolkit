@@ -78,6 +78,16 @@ class TestBuild:
             names = zf.namelist()
             assert any("assets/" in n for n in names)
 
+    def test_zip_contains_the_wearable_templates(self):
+        version = build.read_bl_info_version()
+        zip_path = build.build_zip(version)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            names = zf.namelist()
+        bundled = [n for n in names if n.startswith("decentraland_tools/assets/Templates/")]
+        assert any(n.endswith(".glb") for n in bundled)
+        assert any(n.endswith("asset.json") for n in bundled)
+        assert not any(n.endswith(".DS_Store") for n in names)
+
     def test_zip_package_name(self):
         version = build.read_bl_info_version()
         zip_path = build.build_zip(version)

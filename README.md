@@ -75,6 +75,7 @@ The panel is organized into collapsible sections in the **3D Viewport Sidebar (N
 |------|-------------|
 | **Avatar Shapes** | Import editable Decentraland avatar base meshes (Shape A, Shape B, or both) for wearable development |
 | **Wearable Limits** | Check selected objects against wearable triangle/material/texture limits per category |
+| **Create from Template** | Import a bundled wearable template (hair, upper and lower body, feet, masks, accessories) as a starting point |
 
 ### Live Preview in the Builder
 
