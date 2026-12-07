@@ -223,6 +223,56 @@ class TestMaterialRules:
         assert not avatar_limitations.is_transparent(material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0)})))
 
 
+class TestTransparencyBeforeBlender42:
+    def test_the_blend_mode_decides_before_4_2(self, monkeypatch):
+        monkeypatch.setattr(avatar_limitations.bpy, "app", SimpleNamespace(version=(4, 1, 0)), raising=False)
+        opaque_alpha = material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0)}))
+        opaque_alpha.blend_method = "BLEND"
+        assert avatar_limitations.is_transparent(opaque_alpha)
+        faded = material(("BSDF_PRINCIPLED", {"Alpha": socket(0.2)}))
+        faded.blend_method = "OPAQUE"
+        assert not avatar_limitations.is_transparent(faded)
+
+    def test_the_alpha_decides_from_4_2(self, monkeypatch):
+        monkeypatch.setattr(avatar_limitations.bpy, "app", SimpleNamespace(version=(4, 2, 0)), raising=False)
+        blended = material(("BSDF_PRINCIPLED", {"Alpha": socket(1.0)}))
+        blended.blend_method = "BLEND"
+        assert not avatar_limitations.is_transparent(blended)
+
+
+class TestMaterialHint:
+    def test_hints_only_when_emission_or_transparency_would_allow_the_count(self):
+        materials = rules.manifest()["materials"]
+        base = materials["default"]
+        with_extra = base + materials["extraWithEmissionOrAlpha"]
+        assert "emissive or transparent" in avatar_limitations.material_hint("HAT", with_extra, base)
+        assert avatar_limitations.material_hint("HAT", with_extra + 1, base) == ""
+        assert avatar_limitations.material_hint("HAT", with_extra + 1, with_extra) == ""
+        assert avatar_limitations.material_hint("SKIN", materials["skin"] + 1, materials["skin"]) == ""
+
+
+class TestHipsMarker:
+    def pick(self, names, deform=()):
+        class Bones(list):
+            def get(self, name):
+                return next((b for b in self if b.name == name), None)
+
+        pose = Bones(SimpleNamespace(name=name) for name in names)
+        hips = rules.manifest()["emote"]["rootMotion"]["hipsPattern"]
+        marker = validate_emote.hips_marker(pose, hips, [b for b in pose if b.name in deform])
+        return marker.name if marker else None
+
+    def test_prefers_avatar_hips(self):
+        assert self.pick(["CTRL_Avatar_UpperBody", "mixamorig:Hips", "Avatar_Hips"]) == "Avatar_Hips"
+
+    def test_matches_the_hips_pattern_on_custom_rigs_deform_bones_first(self):
+        assert self.pick(["CTRL_Hips_Pivot", "mixamorig:Hips"], deform=["mixamorig:Hips"]) == "mixamorig:Hips"
+
+    def test_falls_back_to_the_upper_body_control_then_none(self):
+        assert self.pick(["CTRL_Avatar_UpperBody", "Spine"]) == "CTRL_Avatar_UpperBody"
+        assert self.pick(["Spine", "Head"]) is None
+
+
 class TestUsageIcon:
     def test_the_warning_band_is_not_an_error(self):
         assert avatar_limitations.usage_icon(1500, 1500, 150) == "WARNING_LARGE"

@@ -199,11 +199,19 @@ class OBJECT_OT_export_emote_glb(bpy.types.Operator):
         sizes = manifest()["fileSize"]
         # The item limit covers model, thumbnail and rarity image; the model alone gets the limit minus the headroom.
         max_bytes = sizes["emoteBytes"] - sizes["emoteModelHeadroomBytes"]
+        # A model that fits can still leave too little room for the thumbnail, which counts toward the same total.
+        room_for_images = sizes["emoteBytes"] - sizes["thumbnailBytes"]
         if file_size > max_bytes:
             self.report(
                 {"WARNING"},
                 f"Exported {out_path} ({size_mb:.2f} MB). Decentraland rejects emote models above "
                 f"{max_bytes / (1024 * 1024):g} MB.{prop_note}",
+            )
+        elif file_size > room_for_images:
+            self.report(
+                {"WARNING"},
+                f"Exported {out_path} ({size_mb:.2f} MB). It fits, but the thumbnail and rarity image count toward the "
+                f"{sizes['emoteBytes'] / (1024 * 1024):g} MB total: a large thumbnail could push the emote over.{prop_note}",
             )
         else:
             self.report({"INFO"}, f"Exported {out_path} ({size_mb:.2f} MB).{prop_note}")

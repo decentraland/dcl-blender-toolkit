@@ -1,4 +1,5 @@
 import math
+import re
 
 import bpy
 
@@ -15,6 +16,20 @@ from .emote_utils import (
     pose_bone_world_location,
     rotation_data_path,
 )
+
+
+def hips_marker(pose_bones, hips_pattern, deform_bones=()):
+    """The bone standing for the avatar's root motion, chosen as the rule book chooses the exported node: Avatar_Hips,
+    then a bone matching the hips pattern (deform bones first, since those are exported), then the upper-body control.
+    None when the rig has no such bone."""
+    exact = pose_bones.get("Avatar_Hips")
+    if exact:
+        return exact
+    for candidates in (deform_bones, pose_bones):
+        for bone in candidates:
+            if re.search(hips_pattern, bone.name, re.IGNORECASE):
+                return bone
+    return pose_bones.get("CTRL_Avatar_UpperBody")
 
 
 def root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
@@ -225,25 +240,21 @@ def run_emote_validation(context):
         )
 
     # Approximate root motion, measured on a hips-like bone rather than the exported hips track.
-    marker = None
-    # The distance is absolute, so measure the exported bone the rule book reads, not a control bone offset from it.
-    for marker_name in ("Avatar_Hips", "Hips", "CTRL_Avatar_UpperBody"):
-        marker = armature.pose.bones.get(marker_name)
-        if marker:
-            break
-
+    marker = hips_marker(armature.pose.bones, root_motion["hipsPattern"], deform_bones)
     original_frame = context.scene.frame_current
     max_horizontal = 0.0
     max_vertical = 0.0
+
+    if marker is None:
+        # The armature's own origin rarely moves, so reading it would pass every emote without measuring anything.
+        push("No hips bone found on the avatar rig, so root motion was not checked.")
+        return result
 
     reference = None
     try:
         for frame in range(start_frame, end_frame + 1):
             context.scene.frame_set(frame)
-            if marker:
-                position = pose_bone_world_location(armature, marker)
-            else:
-                position = armature.matrix_world.translation.copy()
+            position = pose_bone_world_location(armature, marker)
             if reference is None:
                 reference = position.copy()
             # Blender is Z-up: the rule book's distance from the vertical axis through the origin is hypot(x, y).

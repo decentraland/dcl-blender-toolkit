@@ -109,7 +109,10 @@ def is_emissive(material):
 
 
 def is_transparent(material):
-    """The glTF exporter writes alpha blend or cutout when the Principled BSDF alpha is linked or below 1."""
+    """Approximates the alpha mode the glTF exporter writes: before Blender 4.2 it follows the blend mode alone; from
+    4.2 on, where the blend mode mirrors the render method, it follows the Principled BSDF alpha."""
+    if tuple(getattr(getattr(bpy, "app", None), "version", (4, 2, 0))) < (4, 2, 0):
+        return getattr(material, "blend_method", "OPAQUE") in {"BLEND", "CLIP", "HASHED"}
     for node in _exported_nodes(material):
         if node.type == "BSDF_PRINCIPLED":
             alpha = _socket(node, "Alpha")
@@ -135,6 +138,14 @@ def usage_icon(current, limit, margin=0):
     if current > limit or current >= 0.8 * limit:
         return "WARNING_LARGE"
     return "CHECKMARK"
+
+
+def material_hint(wearable_type, count, limit):
+    """Says that emission or transparency would allow this count, when it would."""
+    with_extra = material_limit(wearable_type, True)
+    if limit < with_extra and count <= with_extra:
+        return f". Up to {with_extra} are accepted only when one of them is emissive or transparent"
+    return ""
 
 
 def triangle_margin(limit):
@@ -261,7 +272,10 @@ class OBJECT_OT_avatar_limitations(bpy.types.Operator):
         elif over > margin:
             warnings.append(f"⚠️  TRIANGLES: Exceeding limit by {over:,} (more than {margin:,} over is rejected)")
         if current_usage["materials"] > limitations["materials"]:
-            warnings.append(f"⚠️  MATERIALS: Exceeding limit by {current_usage['materials'] - limitations['materials']}")
+            warnings.append(
+                f"⚠️  MATERIALS: Exceeding limit by {current_usage['materials'] - limitations['materials']}"
+                f"{material_hint(self.wearable_type, current_usage['materials'], limitations['materials'])}"
+            )
         if current_usage["textures"] > limitations["textures"]:
             warnings.append(f"⚠️  TEXTURES: Exceeding limit by {current_usage['textures'] - limitations['textures']}")
 
