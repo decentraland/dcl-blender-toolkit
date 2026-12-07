@@ -1,5 +1,6 @@
 """Import a template wearable (glTF) bundled under assets/Templates."""
 
+import json
 import os
 
 import bpy
@@ -33,6 +34,24 @@ def _scan_template_folders(templates_root):
     return entries
 
 
+def _template_label(templates_root, rel_dir):
+    """ "Category / Name", plus the body shape when the template fits only one, from the folder and its asset.json."""
+    category = rel_dir.split(os.sep)[0]
+    try:
+        with open(os.path.join(templates_root, rel_dir, "asset.json"), encoding="utf-8") as f:
+            asset = json.load(f)
+    except (OSError, ValueError):
+        return rel_dir.replace(os.sep, " / ")
+    name = (asset.get("i18n") or {}).get("en") or os.path.basename(rel_dir)
+    shapes = {entry.get("type", "").rsplit("/", 1)[-1] for entry in asset.get("main", [])}
+    label = f"{category} / {name}"
+    if shapes == {"BaseFemale"}:
+        return f"{label} (Female)"
+    if shapes == {"BaseMale"}:
+        return f"{label} (Male)"
+    return label
+
+
 def _templates_enum_items(self, context):
     assets_dir = dcl_rig_metadata.get_assets_dir()
     templates_root = os.path.join(assets_dir, TEMPLATES_DIR_NAME)
@@ -43,11 +62,11 @@ def _templates_enum_items(self, context):
         _TEMPLATE_ENUM_CACHE.append(("NONE", "(no templates found)", ""))
         return _TEMPLATE_ENUM_CACHE
 
+    items = []
     for rel_dir, glb_name in entries:
         identifier = rel_dir.replace(os.sep, "/")
-        display = identifier.replace("/", " / ")
-        tooltip = f"Import {glb_name}"
-        _TEMPLATE_ENUM_CACHE.append((identifier, display, tooltip))
+        items.append((identifier, _template_label(templates_root, rel_dir), f"Import {glb_name}"))
+    _TEMPLATE_ENUM_CACHE.extend(sorted(items, key=lambda item: item[1].lower()))
     return _TEMPLATE_ENUM_CACHE
 
 

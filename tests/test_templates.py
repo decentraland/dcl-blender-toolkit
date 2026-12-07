@@ -84,6 +84,11 @@ class TestTemplateFolders:
             assert {entry["model"] for entry in asset["main"]} == set(glbs), name
             assert os.path.isfile(os.path.join(folder, "thumbnail.png")), name
 
+    def test_each_template_has_a_title_cased_english_name(self, templates):
+        for name, _, asset, _ in templates:
+            english = asset["i18n"]["en"]
+            assert all(word[0].isupper() for word in english.split()), f"{name}: {english}"
+
     def test_each_template_is_for_a_known_category_and_body_shape(self, templates):
         categories = set(load_rules().manifest()["triangles"]["perCategory"])
         for name, _, asset, _ in templates:
@@ -131,13 +136,33 @@ class TestTemplateList:
         listed = module._scan_template_folders(TEMPLATES_DIR)
         assert sorted(rel for rel, _ in listed) == sorted(name for name, _, _, _ in templates)
 
-    def test_names_each_template_by_its_folder_path(self, operator_module):
+    def test_names_each_template_by_its_category_name_and_body_shape(self, operator_module):
         module, assets = operator_module
-        folder = assets / "Templates" / "Upper Body" / "Male" / "Jacket"
+        folder = assets / "Templates" / "Upper Body" / "Male" / "M_uBody_Jacket"
         folder.mkdir(parents=True)
-        (folder / "Jacket.glb").write_bytes(b"")
+        (folder / "M_uBody_Jacket.glb").write_bytes(b"")
+        asset = {"i18n": {"en": "Sport Jacket"}, "main": [{"type": "BaseMale", "model": "M_uBody_Jacket.glb"}]}
+        (folder / "asset.json").write_text(json.dumps(asset))
         items = module._templates_enum_items(None, None)
-        assert items == [("Upper Body/Male/Jacket", "Upper Body / Male / Jacket", "Import Jacket.glb")]
+        assert items == [
+            ("Upper Body/Male/M_uBody_Jacket", "Upper Body / Sport Jacket (Male)", "Import M_uBody_Jacket.glb")
+        ]
+
+    def test_a_template_for_both_body_shapes_names_none(self, operator_module):
+        module, assets = operator_module
+        folder = assets / "Templates" / "Feet" / "Crocs"
+        folder.mkdir(parents=True)
+        (folder / "Crocs.glb").write_bytes(b"")
+        asset = {"i18n": {"en": "Crocs"}, "main": [{"type": "BaseMale"}, {"type": "dcl://base-avatars/BaseFemale"}]}
+        (folder / "asset.json").write_text(json.dumps(asset))
+        assert module._templates_enum_items(None, None)[0][1] == "Feet / Crocs"
+
+    def test_a_template_without_metadata_falls_back_to_its_folder_path(self, operator_module):
+        module, assets = operator_module
+        folder = assets / "Templates" / "Hat" / "Cap"
+        folder.mkdir(parents=True)
+        (folder / "Cap.glb").write_bytes(b"")
+        assert module._templates_enum_items(None, None)[0][1] == "Hat / Cap"
 
     def test_folders_without_a_model_are_not_listed(self, operator_module):
         module, assets = operator_module
