@@ -79,6 +79,11 @@ class TestTriangleLimit:
             == tris["perCategory"]["hands_wear"] + tris["hiddenHandsBudget"]
         )
 
+    def test_a_skin_keeps_its_own_budget_whatever_it_hides(self, rules):
+        skin = rules.manifest()["triangles"]["perCategory"]["skin"]
+        assert rules.triangle_limit("skin", ("mask", "eyewear", "hat", "helmet")) == skin
+        assert rules.triangle_limit("skin", ("head", "hands")) == skin
+
     def test_hiding_the_head_caps_at_the_helmet_limit(self, rules):
         tris = rules.manifest()["triangles"]
         assert rules.triangle_limit("hat", ("head",)) == tris["hiddenHeadLimit"]
