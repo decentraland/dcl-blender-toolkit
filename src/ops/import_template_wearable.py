@@ -21,12 +21,10 @@ def _scan_template_folders(templates_root):
         return []
 
     entries = []
-    seen_dirs = set()
     for dirpath, _, filenames in os.walk(templates_root):
         glbs = sorted(f for f in filenames if f.lower().endswith(".glb"))
-        if not glbs or dirpath in seen_dirs:
+        if not glbs:
             continue
-        seen_dirs.add(dirpath)
         rel_dir = os.path.relpath(dirpath, templates_root)
         entries.append((rel_dir, glbs[0]))
 
@@ -108,9 +106,13 @@ class OBJECT_OT_import_template_wearable(bpy.types.Operator):
         objects_before = set(bpy.data.objects)
 
         try:
-            bpy.ops.import_scene.gltf(filepath=glb_path)
+            result = bpy.ops.import_scene.gltf(filepath=glb_path)
         except Exception as exc:
             self.report({"ERROR"}, f"Failed to import template: {exc}")
+            return {"CANCELLED"}
+        # the importer reports most failures by cancelling, not raising
+        if "FINISHED" not in result:
+            self.report({"ERROR"}, f"Failed to import template: {self.template}")
             return {"CANCELLED"}
 
         new_objects = [o for o in bpy.data.objects if o not in objects_before]
