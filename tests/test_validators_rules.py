@@ -265,8 +265,9 @@ class TestHipsMarker:
     def test_prefers_avatar_hips(self):
         assert self.pick(["CTRL_Avatar_UpperBody", "mixamorig:Hips", "Avatar_Hips"]) == "Avatar_Hips"
 
-    def test_matches_the_hips_pattern_on_custom_rigs_deform_bones_first(self):
+    def test_matches_the_hips_pattern_on_exported_deform_bones_only(self):
         assert self.pick(["CTRL_Hips_Pivot", "mixamorig:Hips"], deform=["mixamorig:Hips"]) == "mixamorig:Hips"
+        assert self.pick(["IK_Hips_target", "Spine"], deform=["Spine"]) is None
 
     def test_falls_back_to_the_upper_body_control_then_none(self):
         assert self.pick(["CTRL_Avatar_UpperBody", "Spine"]) == "CTRL_Avatar_UpperBody"

@@ -20,15 +20,14 @@ from .emote_utils import (
 
 def hips_marker(pose_bones, hips_pattern, deform_bones=()):
     """The bone standing for the avatar's root motion, chosen as the rule book chooses the exported node: Avatar_Hips,
-    then a bone matching the hips pattern (deform bones first, since those are exported), then the upper-body control.
+    then a deform bone matching the hips pattern (only deform bones are exported), then the upper-body control.
     None when the rig has no such bone."""
     exact = pose_bones.get("Avatar_Hips")
     if exact:
         return exact
-    for candidates in (deform_bones, pose_bones):
-        for bone in candidates:
-            if re.search(hips_pattern, bone.name, re.IGNORECASE):
-                return bone
+    for bone in deform_bones:
+        if re.search(hips_pattern, bone.name, re.IGNORECASE):
+            return bone
     return pose_bones.get("CTRL_Avatar_UpperBody")
 
 
@@ -247,26 +246,26 @@ def run_emote_validation(context):
 
     if marker is None:
         # The armature's own origin rarely moves, so reading it would pass every emote without measuring anything.
-        push("No hips bone found on the avatar rig, so root motion was not checked.")
-        return result
+        # The rule book skips root motion when the file has no hips track too, so this is a note, not a warning.
+        result["info"].append("No hips bone found on the avatar rig, so root motion was not checked.")
+    else:
+        reference = None
+        try:
+            for frame in range(start_frame, end_frame + 1):
+                context.scene.frame_set(frame)
+                position = pose_bone_world_location(armature, marker)
+                if reference is None:
+                    reference = position.copy()
+                # Blender is Z-up: the rule book's distance from the vertical axis through the origin is hypot(x, y).
+                max_horizontal = max(max_horizontal, math.hypot(position.x, position.y))
+                max_vertical = max(max_vertical, abs(position.z - reference.z))
+        finally:
+            context.scene.frame_set(original_frame)
 
-    reference = None
-    try:
-        for frame in range(start_frame, end_frame + 1):
-            context.scene.frame_set(frame)
-            position = pose_bone_world_location(armature, marker)
-            if reference is None:
-                reference = position.copy()
-            # Blender is Z-up: the rule book's distance from the vertical axis through the origin is hypot(x, y).
-            max_horizontal = max(max_horizontal, math.hypot(position.x, position.y))
-            max_vertical = max(max_vertical, abs(position.z - reference.z))
-    finally:
-        context.scene.frame_set(original_frame)
-
-    result["metrics"]["max_horizontal_m"] = round(max_horizontal, 4)
-    result["metrics"]["max_vertical_m"] = round(max_vertical, 4)
-    for message, is_error in root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
-        push(message, is_error=is_error)
+        result["metrics"]["max_horizontal_m"] = round(max_horizontal, 4)
+        result["metrics"]["max_vertical_m"] = round(max_vertical, 4)
+        for message, is_error in root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
+            push(message, is_error=is_error)
 
     if not result["errors"] and not result["warnings"]:
         result["info"].append("Validation passed. Emote is ready for export.")

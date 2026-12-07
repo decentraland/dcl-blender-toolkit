@@ -210,7 +210,8 @@ class OBJECT_OT_export_emote_glb(bpy.types.Operator):
         elif file_size > room_for_images:
             self.report(
                 {"WARNING"},
-                f"Exported {out_path} ({size_mb:.2f} MB). It fits, but the thumbnail and rarity image count toward the "
+                f"Exported {out_path} ({size_mb:.2f} MB). It fits, but the thumbnail (up to "
+                f"{sizes['thumbnailBytes'] / (1024 * 1024):g} MB) and the rarity image also count toward the "
                 f"{sizes['emoteBytes'] / (1024 * 1024):g} MB total: a large thumbnail could push the emote over.{prop_note}",
             )
         else:

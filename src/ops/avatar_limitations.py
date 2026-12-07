@@ -110,7 +110,8 @@ def is_emissive(material):
 
 def is_transparent(material):
     """Approximates the alpha mode the glTF exporter writes: before Blender 4.2 it follows the blend mode alone; from
-    4.2 on, where the blend mode mirrors the render method, it follows the Principled BSDF alpha."""
+    4.2 on, where the blend mode mirrors the render method, it follows the Principled BSDF alpha. Hashed counts as blend
+    as in the 3.x-4.1 exporter; the earliest 2.8x exporters may have differed."""
     if tuple(getattr(getattr(bpy, "app", None), "version", (4, 2, 0))) < (4, 2, 0):
         return getattr(material, "blend_method", "OPAQUE") in {"BLEND", "CLIP", "HASHED"}
     for node in _exported_nodes(material):
