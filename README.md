@@ -202,11 +202,13 @@ emote), the active or selected rig gets the new `_Prop` action, otherwise the fi
 
 ## Validation Rules
 
-The wearable and emote limits the toolkit checks (triangles, materials, textures, fps, frame count, file sizes, root motion) are not written into the code. They are read from `src/rules/manifest.json`, a vendored copy of the rule book published as [`@dcl-regenesislabs/wearable-validator`](https://www.npmjs.com/package/@dcl-regenesislabs/wearable-validator), which is what the Builder and the curation job run. The panel shows the rules version in use.
+The wearable and emote limits the toolkit checks (triangles, materials, textures, fps, frame count, file sizes, root motion) are not written into the code. They are read from `src/rules/manifest.json`, a byte-for-byte copy of the rule book at [`library/wearable-validator/src/manifest/manifest.json`](https://github.com/decentraland/dcl-one/blob/main/library/wearable-validator/src/manifest/manifest.json) in `decentraland/dcl-one`, pinned to a commit in `src/rules/manifest.lock`, which is what the Builder and the curation job run. The panel shows the rules version in use.
 
 ```bash
-make sync-rules    # vendor the latest published manifest (updates src/rules/manifest.json and manifest.lock)
-make check-rules   # warn when the published manifest differs from the vendored copy (informational, runs in CI)
+make sync-rules    # vendor the manifest at dcl-one main (updates src/rules/manifest.json and manifest.lock)
+python scripts/sync_rules.py --ref <commit-or-tag>   # vendor it at a specific dcl-one commit or tag
+make verify-rules  # fetch the manifest at the locked commit; fails unless its sha256 matches the lock and the copy
+make check-rules   # warn when dcl-one main's manifest differs from the vendored copy (informational, runs in CI)
 ```
 
 ## Development

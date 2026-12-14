@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Compare src/rules with the published wearable-validator
+      - name: Compare src/rules with the manifest on dcl-one main
         run: make check-rules
 
   test:

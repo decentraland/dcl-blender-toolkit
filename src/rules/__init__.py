@@ -1,4 +1,4 @@
-"""Decentraland wearable and emote limits, vendored from @dcl-regenesislabs/wearable-validator (see manifest.lock)."""
+"""Decentraland wearable and emote limits, vendored from decentraland/dcl-one (see manifest.lock)."""
 
 import json
 import os

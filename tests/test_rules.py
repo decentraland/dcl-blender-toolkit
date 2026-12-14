@@ -2,12 +2,10 @@
 
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import re
 import sys
-import tarfile
 
 import pytest
 
@@ -38,7 +36,8 @@ class TestProvenance:
             lock = json.load(f)
         with open(os.path.join(RULES_DIR, "manifest.json"), "rb") as f:
             raw = f.read()
-        assert lock["package"] == sync_rules.PACKAGE
+        assert lock["repository"] == sync_rules.REPOSITORY and lock["path"] == sync_rules.MANIFEST_IN_REPO
+        assert sync_rules.COMMIT.fullmatch(lock["commit"])
         assert lock["rulesVersion"] == json.loads(raw)["version"]
         assert lock["sha256"] == hashlib.sha256(raw).hexdigest(), (
             "manifest.json was edited by hand; run make sync-rules"
@@ -126,44 +125,39 @@ class TestValidatorsReadTheManifest:
 
 
 class TestSyncScript:
-    def _tarball(self, entries):
-        buffer = io.BytesIO()
-        with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-            for name, data in entries.items():
-                info = tarfile.TarInfo(name)
-                info.size = len(data)
-                tar.addfile(info, io.BytesIO(data))
-        return buffer.getvalue()
+    COMMIT = "a" * 40
 
-    def test_reads_the_manifest_out_of_the_npm_tarball(self):
-        manifest = json.dumps({"version": "9.9.9"}).encode()
-        tarball = self._tarball({"package/package.json": b"{}", sync_rules.MANIFEST_IN_TARBALL: manifest})
-        assert sync_rules.manifest_from_tarball(tarball) == manifest
+    def test_writes_the_manifest_verbatim_and_its_lock(self, tmp_path):
+        raw = b'{ "version": "1.2.3", "x": [1, 2] }\n'
+        lock = sync_rules.write_vendored(raw, self.COMMIT, rules_dir=str(tmp_path))
+        assert (tmp_path / "manifest.json").read_bytes() == raw
+        assert lock["rulesVersion"] == "1.2.3"
+        assert lock["commit"] == self.COMMIT
+        assert lock["sha256"] == hashlib.sha256(raw).hexdigest()
+        assert lock["source"].endswith(f"/{self.COMMIT}/{sync_rules.MANIFEST_IN_REPO}")
+        assert json.loads((tmp_path / "manifest.lock").read_text()) == lock
 
     def test_rejects_a_manifest_without_a_version_before_writing(self, tmp_path):
         with pytest.raises(RuntimeError, match="string version"):
-            sync_rules.write_vendored(b'{"x": 1}', "0.0.1", rules_dir=str(tmp_path))
+            sync_rules.write_vendored(b'{"x": 1}', self.COMMIT, rules_dir=str(tmp_path))
         assert not (tmp_path / "manifest.json").exists() and not (tmp_path / "manifest.lock").exists()
 
-    def test_rejects_a_tarball_without_the_manifest(self):
-        with pytest.raises(RuntimeError, match="not in the package tarball"):
-            sync_rules.manifest_from_tarball(self._tarball({"package/package.json": b"{}"}))
+    def test_a_commit_is_pinned_as_given(self, monkeypatch):
+        monkeypatch.setattr(sync_rules, "fetch", lambda url, accept=None: pytest.fail("no lookup for a commit"))
+        assert sync_rules.resolve_commit(self.COMMIT) == self.COMMIT
 
-    def test_writes_the_manifest_and_its_lock(self, tmp_path):
-        lock = sync_rules.write_vendored(b'{"version": "1.2.3", "x": 1}', "0.0.1", rules_dir=str(tmp_path))
-        written = (tmp_path / "manifest.json").read_bytes()
-        assert json.loads(written) == {"version": "1.2.3", "x": 1}
-        assert lock["rulesVersion"] == "1.2.3"
-        assert lock["packageVersion"] == "0.0.1"
-        assert lock["sha256"] == hashlib.sha256(written).hexdigest()
-        assert json.loads((tmp_path / "manifest.lock").read_text()) == lock
+    def test_a_tag_is_resolved_to_its_commit(self, monkeypatch):
+        monkeypatch.setattr(sync_rules, "fetch", lambda url, accept=None: (self.COMMIT + "\n").encode())
+        assert sync_rules.resolve_commit("v1.0.0") == self.COMMIT
+
+    def test_rejects_a_ref_that_does_not_resolve_to_a_commit(self, monkeypatch):
+        monkeypatch.setattr(sync_rules, "fetch", lambda url, accept=None: b"<html>")
+        with pytest.raises(RuntimeError, match="did not resolve"):
+            sync_rules.resolve_commit("main")
 
     def _published(self, monkeypatch, manifest):
-        monkeypatch.setattr(sync_rules, "read_lock", lambda: {"packageVersion": "0.1.0", "rulesVersion": "0.1.0"})
-        monkeypatch.setattr(sync_rules, "package_metadata", lambda version: {"version": "0.2.0", "tarball": "t"})
-        monkeypatch.setattr(sync_rules, "fetch", lambda url: b"")
-        monkeypatch.setattr(sync_rules, "verify_integrity", lambda data, integrity: None)
-        monkeypatch.setattr(sync_rules, "manifest_from_tarball", lambda data: json.dumps(manifest).encode())
+        monkeypatch.setattr(sync_rules, "read_lock", lambda: {"commit": self.COMMIT, "rulesVersion": "0.1.0"})
+        monkeypatch.setattr(sync_rules, "fetch", lambda url, accept=None: json.dumps(manifest).encode())
 
     def test_check_warns_when_the_numbers_changed_but_never_fails(self, monkeypatch, capsys):
         with open(os.path.join(RULES_DIR, "manifest.json"), encoding="utf-8") as f:
@@ -175,63 +169,64 @@ class TestSyncScript:
         out = capsys.readouterr().out
         assert "::warning::" in out and "textures, version" in out and "make sync-rules" in out
 
-    def test_check_is_quiet_when_only_the_package_moved(self, monkeypatch, capsys):
+    def test_check_is_quiet_when_the_numbers_match(self, monkeypatch, capsys):
         with open(os.path.join(RULES_DIR, "manifest.json"), encoding="utf-8") as f:
             self._published(monkeypatch, json.load(f))
         assert sync_rules.check() == 0
         assert "::warning::" not in capsys.readouterr().out
 
-    def test_check_tolerates_a_truncated_download(self, monkeypatch, capsys):
-        def truncated(url):
-            raise EOFError("Compressed file ended before the end-of-stream marker was reached")
-
-        with open(os.path.join(RULES_DIR, "manifest.json"), encoding="utf-8") as f:
-            self._published(monkeypatch, json.load(f))
-        monkeypatch.setattr(sync_rules, "fetch", truncated)
-        assert sync_rules.check() == 0
-        assert "skipping" in capsys.readouterr().out
-
     def test_check_tolerates_being_offline(self, monkeypatch, capsys):
-        def offline(version):
+        def offline(url, accept=None):
             raise OSError("no network")
 
-        monkeypatch.setattr(sync_rules, "read_lock", lambda: {"packageVersion": "0.2.0", "rulesVersion": "0.5.0"})
-        monkeypatch.setattr(sync_rules, "package_metadata", offline)
+        monkeypatch.setattr(sync_rules, "fetch", offline)
         assert sync_rules.check() == 0
         assert "WARNING" in capsys.readouterr().out
-
-
-class TestSyncScriptHardening:
-    def test_integrity_accepts_matching_sha512(self):
-        import base64
-
-        data = b"tarball"
-        sri = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
-        sync_rules.verify_integrity(data, sri)
-
-    def test_integrity_fails_closed_when_missing_or_weak(self):
-        with pytest.raises(RuntimeError, match="no dist.integrity"):
-            sync_rules.verify_integrity(b"tarball", None)
-        with pytest.raises(RuntimeError, match="weak"):
-            sync_rules.verify_integrity(b"tarball", "sha1-AAAA")
-
-    def test_integrity_rejects_a_tampered_tarball(self):
-        with pytest.raises(RuntimeError, match="integrity"):
-            sync_rules.verify_integrity(b"tarball", "sha512-AAAA")
-
-    def test_metadata_rejects_a_tarball_off_the_registry(self, monkeypatch):
-        body = json.dumps({"version": "1.0.0", "dist": {"tarball": "https://evil.example/x.tgz"}}).encode()
-        monkeypatch.setattr(sync_rules, "fetch", lambda url: body)
-        with pytest.raises(RuntimeError, match="not hosted"):
-            sync_rules.package_metadata("latest")
 
     def test_check_surfaces_http_errors_as_warnings(self, monkeypatch, capsys):
         from urllib.error import HTTPError
 
-        def missing(version):
-            raise HTTPError("https://registry.npmjs.org/x", 404, "Not Found", {}, None)
+        def missing(url, accept=None):
+            raise HTTPError(url, 404, "Not Found", {}, None)
 
-        monkeypatch.setattr(sync_rules, "read_lock", lambda: {"packageVersion": "0.2.0", "rulesVersion": "0.5.0"})
-        monkeypatch.setattr(sync_rules, "package_metadata", missing)
+        monkeypatch.setattr(sync_rules, "fetch", missing)
         assert sync_rules.check() == 0
         assert "::warning::" in capsys.readouterr().out
+
+
+class TestVerify:
+    def _vendored(self, monkeypatch, tmp_path, raw, lock_sha=None, upstream=None):
+        commit = "b" * 40
+        manifest_path = tmp_path / "manifest.json"
+        manifest_path.write_bytes(raw)
+        lock = {
+            "repository": sync_rules.REPOSITORY,
+            "path": sync_rules.MANIFEST_IN_REPO,
+            "commit": commit,
+            "rulesVersion": json.loads(raw)["version"],
+            "sha256": lock_sha or hashlib.sha256(raw).hexdigest(),
+        }
+        monkeypatch.setattr(sync_rules, "MANIFEST_PATH", str(manifest_path))
+        monkeypatch.setattr(sync_rules, "read_lock", lambda: lock)
+        monkeypatch.setattr(sync_rules, "fetch", lambda url, accept=None: raw if upstream is None else upstream)
+
+    def test_passes_when_copy_lock_and_upstream_agree(self, monkeypatch, tmp_path):
+        self._vendored(monkeypatch, tmp_path, b'{"version": "1.0.0"}')
+        sync_rules.verify()
+
+    def test_fails_closed_when_upstream_differs(self, monkeypatch, tmp_path):
+        self._vendored(monkeypatch, tmp_path, b'{"version": "1.0.0"}', upstream=b'{"version": "1.0.1"}')
+        with pytest.raises(RuntimeError, match="does not match the lock"):
+            sync_rules.verify()
+
+    def test_fails_closed_when_the_copy_was_edited(self, monkeypatch, tmp_path):
+        self._vendored(monkeypatch, tmp_path, b'{"version": "1.0.0"}', lock_sha="0" * 64)
+        with pytest.raises(RuntimeError, match="edited by hand"):
+            sync_rules.verify()
+
+    def test_main_exits_non_zero_on_a_mismatch(self, monkeypatch, tmp_path):
+        self._vendored(monkeypatch, tmp_path, b'{"version": "1.0.0"}', upstream=b"{}")
+        monkeypatch.setattr(sys, "argv", ["sync_rules.py", "--verify"])
+        with pytest.raises(SystemExit) as exit_info:
+            sync_rules.main()
+        assert exit_info.value.code == 1
