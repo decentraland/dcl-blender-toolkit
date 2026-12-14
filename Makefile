@@ -1,4 +1,4 @@
-.PHONY: setup lint format check test build clean sync-rules check-rules
+.PHONY: setup lint format check test build clean sync-rules check-rules verify-rules
 
 setup:
 	pip install ruff pytest
@@ -21,6 +21,9 @@ sync-rules:
 
 check-rules:
 	python scripts/sync_rules.py --check
+
+verify-rules:
+	python scripts/sync_rules.py --verify
 
 build:
 ifdef VERSION

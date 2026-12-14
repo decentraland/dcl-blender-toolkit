@@ -1,8 +1,9 @@
 {
-  "package": "@dcl-regenesislabs/wearable-validator",
-  "packageVersion": "0.9.1",
+  "repository": "decentraland/dcl-one",
+  "path": "library/wearable-validator/src/manifest/manifest.json",
+  "commit": "364c288bfcc6186d34fea84f424daf8ba5eb41f9",
   "rulesVersion": "0.8.9",
-  "sha256": "c86a286089a4b54dd26647940cbd30fe1d5e666b96facb3abbdac72f133d22cc",
-  "syncedAt": "2026-12-07T12:57:10Z",
-  "source": "https://registry.npmjs.org/@dcl-regenesislabs/wearable-validator/0.9.1"
+  "sha256": "84a0341bb108e5a9cdf130d87aabb47568085f7df678aea6de3a5301244a63e6",
+  "syncedAt": "2026-12-14T00:49:46Z",
+  "source": "https://raw.githubusercontent.com/decentraland/dcl-one/364c288bfcc6186d34fea84f424daf8ba5eb41f9/library/wearable-validator/src/manifest/manifest.json"
 }
