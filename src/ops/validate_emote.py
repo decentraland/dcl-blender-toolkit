@@ -6,14 +6,20 @@ import bpy
 from ..rules import manifest
 from .emote_utils import (
     action_matches_armature,
+    apply_action_assignments,
     collect_armature_geometry,
     find_avatar_armature,
     find_prop_armatures,
     get_active_action,
     get_deform_pose_bones,
     keyframe_exists,
+    mute_armature_nla_strips,
     pair_prop_actions,
     pose_bone_world_location,
+    prepare_view_layer_for_export,
+    restore_action_assignments,
+    restore_nla_mutes,
+    restore_view_layer_state,
     rotation_data_path,
 )
 
@@ -74,6 +80,153 @@ def root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode)
     return findings
 
 
+def prop_area_findings(reach, height, prop_area, strict_mode):
+    """(message, is_error) per prop-area finding: past a limit by up to warningMarginMeters warns, beyond it the Builder
+    rejects. reach is the furthest a visible prop vertex gets from the centre along either horizontal axis."""
+    approx = "(approximate: measured on the Blender scene, the Builder plays the exported clips)"
+    margin = prop_area["warningMarginMeters"]
+    findings = []
+    for measured, limit, what, fix in (
+        (reach, prop_area["widthMeters"] / 2, "gets ~{:.2f}m from the centre of", "Move it closer or scale it down."),
+        (height, prop_area["heightMeters"], "reaches ~{:.2f}m high in", "Lower it or scale it down."),
+    ):
+        # The rule book compares to the millimetre.
+        if measured is None or round(measured, 3) <= limit:
+            continue
+        tolerated = round(limit + margin, 3)
+        within = round(measured, 3) <= tolerated
+        verdict = "accepted with a warning" if within else "rejected"
+        findings.append(
+            (
+                f"A prop {what.format(measured)} the animation area, a {prop_area['widthMeters']:g}m cube centred on "
+                f"the avatar: props must stay within {limit:g}m during the whole emote, up to {tolerated:g}m is "
+                f"accepted with a warning, so this is {verdict} {approx}. {fix}",
+                not within and strict_mode,
+            )
+        )
+    return findings
+
+
+class PropAreaMeter:
+    """The box every visible prop vertex stays in over the frames it is shown, following the rule book's prop bounds:
+    a part drawn smaller than min_visible (a prop parked at scale 0 until it appears) is not measured."""
+
+    def __init__(self, meshes, min_visible):
+        import numpy
+
+        self.np = numpy
+        self.min_visible = min_visible
+        self.parts = [self._prepare(obj) for obj in meshes]
+        self.low = numpy.full(3, numpy.inf)
+        self.high = numpy.full(3, -numpy.inf)
+
+    def _prepare(self, obj):
+        np = self.np
+        mesh = obj.data
+        count = len(mesh.vertices)
+        rest = np.empty(count * 3)
+        mesh.vertices.foreach_get("co", rest)
+        rest = rest.reshape(count, 3)
+        whole = self._extent(rest)
+        rig = next(
+            (
+                modifier.object
+                for modifier in obj.modifiers
+                if modifier.type == "ARMATURE" and modifier.object and modifier.use_vertex_groups
+            ),
+            None,
+        )
+        bones = []
+        influence = None
+        if rig is not None and count:
+            group_bones = {}
+            for index, group in enumerate(obj.vertex_groups):
+                bone = rig.data.bones.get(group.name)
+                if bone is not None and bone.use_deform:
+                    group_bones[index] = len(bones)
+                    bones.append(group.name)
+            influence = np.zeros((count, max(len(bones), 1)), dtype=bool)
+            for vertex in mesh.vertices:
+                for element in vertex.groups:
+                    column = group_bones.get(element.group)
+                    if column is not None and element.weight > 0:
+                        influence[vertex.index, column] = True
+        extents = []
+        for column in range(len(bones)):
+            own = self._extent(rest[influence[:, column]])
+            # A bone holding a single vertex spans nothing, so its own size would always read as hidden.
+            extents.append(own if own >= self.min_visible else whole)
+        return {
+            "object": obj,
+            "count": count,
+            "whole": whole,
+            "rig": rig,
+            "bones": bones,
+            "extents": extents,
+            "influence": influence,
+        }
+
+    def _extent(self, points):
+        if len(points) == 0:
+            return 0.0
+        return float((points.max(axis=0) - points.min(axis=0)).max())
+
+    def _scale(self, matrix):
+        return max(matrix.col[axis].to_3d().length for axis in range(3))
+
+    def add_frame(self, depsgraph):
+        np = self.np
+        for part in self.parts:
+            evaluated = part["object"].evaluated_get(depsgraph)
+            world = evaluated.matrix_world
+            mesh = evaluated.to_mesh()
+            try:
+                count = len(mesh.vertices)
+                coords = np.empty(count * 3)
+                mesh.vertices.foreach_get("co", coords)
+            finally:
+                evaluated.to_mesh_clear()
+            if not count:
+                continue
+            matrix = np.array(world)
+            points = coords.reshape(count, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+            object_shown = self._scale(world) * part["whole"] > self.min_visible
+            if part["rig"] is None or count != part["count"]:
+                shown = np.full(count, object_shown)
+            else:
+                rig = part["rig"]
+                to_mesh = rig.matrix_world.inverted() @ world
+                visible = np.array(
+                    [
+                        self._scale(
+                            rig.matrix_world
+                            @ rig.pose.bones[name].matrix
+                            @ rig.data.bones[name].matrix_local.inverted()
+                            @ to_mesh
+                        )
+                        * extent
+                        > self.min_visible
+                        for name, extent in zip(part["bones"], part["extents"], strict=True)
+                    ]
+                    or [False],
+                    dtype=bool,
+                )
+                influence = part["influence"]
+                weighted = influence.any(axis=1)
+                shown = np.where(weighted, (influence & visible).any(axis=1), object_shown)
+            points = points[shown]
+            if len(points):
+                self.low = np.minimum(self.low, points.min(axis=0))
+                self.high = np.maximum(self.high, points.max(axis=0))
+
+    def bounds(self):
+        """(reach, height) in metres, or None when no prop vertex was ever visible. Blender is Z-up."""
+        if not self.np.isfinite(self.low[0]):
+            return None
+        reach = max(-self.low[0], self.high[0], -self.low[1], self.high[1])
+        return float(reach), float(self.high[2])
+
+
 def _missing_boundary_channels(action, pose_bones, start_frame, end_frame):
     """Return "bone:channel" entries lacking a key on the first or last emote frame."""
     missing = []
@@ -101,6 +254,7 @@ def run_emote_validation(context):
     fps_tolerance = limits["fpsTolerance"]
     max_seconds = limits["maxDurationSeconds"]
     root_motion = limits["rootMotion"]
+    prop_area = limits["propArea"]
 
     result = {
         "errors": [],
@@ -202,9 +356,11 @@ def run_emote_validation(context):
         push("Multiple prop rigs pair with this emote; Decentraland emotes support a single prop rig.")
 
     prop_object_total = 0
+    prop_meshes = []
     for prop_armature in prop_armatures:
         geometry = [obj for obj in collect_armature_geometry(context, prop_armature) if obj.type == "MESH"]
         prop_object_total += len(geometry)
+        prop_meshes.extend(geometry)
         if not geometry:
             push(
                 f"Prop rig '{prop_armature.name}' has no mesh geometry; the prop will be invisible in-world.",
@@ -238,6 +394,17 @@ def run_emote_validation(context):
             f"Avatar action '{action.name}' should end in '_Avatar' when the emote carries a prop.",
         )
 
+    prop_meter = None
+    prop_vertices = sum(len(obj.data.vertices) for obj in prop_meshes)
+    if prop_vertices > prop_area["maxVertices"]:
+        push(
+            f"The props have {prop_vertices} vertices, too many for the Builder to check where they go, so it rejects "
+            f"the emote. Simplify them to the limit for props, {limits['propMaxTriangles']} triangles.",
+            is_error=strict_mode,
+        )
+    elif prop_vertices:
+        prop_meter = PropAreaMeter(prop_meshes, prop_area["minVisibleMeters"])
+
     # Approximate root motion, measured on a hips-like bone rather than the exported hips track.
     marker = hips_marker(armature.pose.bones, root_motion["hipsPattern"], deform_bones)
     original_frame = context.scene.frame_current
@@ -248,11 +415,28 @@ def run_emote_validation(context):
         # The armature's own origin rarely moves, so reading it would pass every emote without measuring anything.
         # The rule book skips root motion when the file has no hips track too, so this is a note, not a warning.
         result["info"].append("No hips bone found on the avatar rig, so root motion was not checked.")
-    else:
+
+    if marker is not None or prop_meter is not None:
         reference = None
+        # Play what the export plays: each prop rig's paired action, with parked NLA strips muted.
+        apply_action_assignments(action_assignments)
+        nla_mute_cache = mute_armature_nla_strips([armature, *prop_armatures])
+        view_layer_undo = []
+        hidden_props = []
+        if prop_meter is not None:
+            # An excluded or viewport-disabled object is not evaluated, and the export makes it available anyway.
+            view_layer_undo = prepare_view_layer_for_export(context.view_layer, [*prop_armatures, *prop_meshes])
+            hidden_props = [obj for obj in (*prop_armatures, *prop_meshes) if obj.hide_viewport]
+            for obj in hidden_props:
+                obj.hide_viewport = False
+            context.view_layer.update()
         try:
             for frame in range(start_frame, end_frame + 1):
                 context.scene.frame_set(frame)
+                if prop_meter is not None:
+                    prop_meter.add_frame(context.evaluated_depsgraph_get())
+                if marker is None:
+                    continue
                 position = pose_bone_world_location(armature, marker)
                 if reference is None:
                     reference = position.copy()
@@ -260,11 +444,25 @@ def run_emote_validation(context):
                 max_horizontal = max(max_horizontal, math.hypot(position.x, position.y))
                 max_vertical = max(max_vertical, abs(position.z - reference.z))
         finally:
+            for obj in hidden_props:
+                obj.hide_viewport = True
+            restore_view_layer_state(view_layer_undo)
+            restore_nla_mutes(nla_mute_cache)
+            restore_action_assignments(action_assignments)
             context.scene.frame_set(original_frame)
 
+    if marker is not None:
         result["metrics"]["max_horizontal_m"] = round(max_horizontal, 4)
         result["metrics"]["max_vertical_m"] = round(max_vertical, 4)
         for message, is_error in root_motion_findings(max_horizontal, max_vertical, root_motion, strict_mode):
+            push(message, is_error=is_error)
+
+    prop_bounds = prop_meter.bounds() if prop_meter is not None else None
+    if prop_bounds is not None:
+        reach, height = prop_bounds
+        result["metrics"]["prop_reach_m"] = round(reach, 3)
+        result["metrics"]["prop_height_m"] = round(height, 3)
+        for message, is_error in prop_area_findings(reach, height, prop_area, strict_mode):
             push(message, is_error=is_error)
 
     if not result["errors"] and not result["warnings"]:
@@ -312,6 +510,8 @@ class OBJECT_OT_validate_emote(bpy.types.Operator):
                 text=f"Prop Rigs: {metrics.get('prop_armature_count')} "
                 f"({metrics.get('prop_object_count', 0)} mesh objects)"
             )
+        if "prop_reach_m" in metrics:
+            box.label(text=f"Prop Reach: {metrics['prop_reach_m']} m from centre, {metrics['prop_height_m']} m high")
 
         if result.get("errors"):
             box = layout.box()
