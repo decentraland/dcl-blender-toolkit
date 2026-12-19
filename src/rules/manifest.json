@@ -1,5 +1,5 @@
 {
-  "version": "0.8.9",
+  "version": "0.8.10",
   "triangles": {
     "default": 1500,
     "perCategory": {
@@ -78,6 +78,25 @@
     "qrMaxSideRatio": 2,
     "qrEdgeMarginRatio": 0.05
   },
+  "rarityImage": {
+    "gridCells": 64,
+    "maxCellDifference": 24,
+    "maxMeanDifference": 4,
+    "maxPixelDifference": 40,
+    "maxOutlierRatio": 0.00025
+  },
+  "signing": {
+    "momentSpacingSeconds": 0.5,
+    "maxMoments": 48,
+    "minVisibleMeters": 0.02,
+    "minMoveMeters": 0.5,
+    "wearableAzimuthDegrees": 270,
+    "elevationDegrees": 30,
+    "maxImageEdge": 1024,
+    "maxReviewCalls": 4,
+    "clipLengthToleranceSeconds": 0.1,
+    "scanFramesPerSecond": 60
+  },
   "boundingBox": {
     "width": 2.42,
     "height": 2.42,
@@ -128,6 +147,13 @@
     "propMaxMaterials": 2,
     "propMaxTextures": 2,
     "propMaxBones": 62,
+    "propArea": {
+      "widthMeters": 4,
+      "heightMeters": 4,
+      "warningMarginMeters": 0.25,
+      "minVisibleMeters": 0.02,
+      "maxVertices": 50000
+    },
     "propClipLengthToleranceSeconds": 0.0333333,
     "audioDurationToleranceSeconds": 0.5,
     "rootMotion": {

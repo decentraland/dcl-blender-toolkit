@@ -123,7 +123,7 @@ the Builder page: category and overrides, body shape, avatar randomization, emot
 | **Limit Area Reference** | Import the animation area reference (ground plane, boundary circles, area box) |
 | **Create Emote Action** | Create a new action on the avatar armature, plus a matching `_Prop` action on the prop rig |
 | **Set Boundary Keyframes** | Automatically set deform-bone boundary keyframes at start/end frames, on the avatar and prop rig |
-| **Validate Emote** | Pre-flight check: fps, frame length, action count, boundary keyframes, root displacement, prop rig geometry/action |
+| **Validate Emote** | Pre-flight check: fps, frame length, action count, boundary keyframes, root displacement, prop rig geometry/action, props leaving the 4x4x4 m animation area |
 | **Export Emote GLB** | Export emote animation to GLB with DCL settings and validation preflight; includes the prop rig and its geometry |
 
 A prop rig is any armature with `Prop_*` bones (the one **Add Prop** imports), an active action ending in `_Prop`, or
@@ -202,7 +202,7 @@ emote), the active or selected rig gets the new `_Prop` action, otherwise the fi
 
 ## Validation Rules
 
-The wearable and emote limits the toolkit checks (triangles, materials, textures, fps, frame count, file sizes, root motion) are not written into the code. They are read from `src/rules/manifest.json`, a vendored copy of the rule book published as [`@dcl-regenesislabs/wearable-validator`](https://www.npmjs.com/package/@dcl-regenesislabs/wearable-validator), which is what the Builder and the curation job run. The panel shows the rules version in use.
+The wearable and emote limits the toolkit checks (triangles, materials, textures, fps, frame count, file sizes, root motion, prop area) are not written into the code. They are read from `src/rules/manifest.json`, a vendored copy of the rule book published as [`@dcl-regenesislabs/wearable-validator`](https://www.npmjs.com/package/@dcl-regenesislabs/wearable-validator), which is what the Builder and the curation job run. The panel shows the rules version in use.
 
 ```bash
 make sync-rules    # vendor the latest published manifest (updates src/rules/manifest.json and manifest.lock)

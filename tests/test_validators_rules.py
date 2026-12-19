@@ -163,6 +163,35 @@ class TestRootMotion:
         assert (warn, error) == (False, True)
 
 
+class TestPropArea:
+    @pytest.fixture
+    def area(self):
+        return rules.manifest()["emote"]["propArea"]
+
+    def findings(self, area, reach=0.0, height=0.0, strict=True):
+        return validate_emote.prop_area_findings(reach, height, area, strict_mode=strict)
+
+    def test_inside_the_cube_passes(self, area):
+        assert self.findings(area, reach=area["widthMeters"] / 2, height=area["heightMeters"]) == []
+
+    @pytest.mark.parametrize("axis", ["reach", "height"])
+    def test_up_to_the_margin_warns_and_beyond_it_fails_in_strict_mode(self, area, axis):
+        limit = area["widthMeters"] / 2 if axis == "reach" else area["heightMeters"]
+        [(message, is_error)] = self.findings(area, **{axis: limit + area["warningMarginMeters"]})
+        assert not is_error and "accepted with a warning, so this is accepted" in message
+        [(message, is_error)] = self.findings(area, **{axis: limit + area["warningMarginMeters"] + 0.01})
+        assert is_error and "rejected" in message
+        [(_message, is_error)] = self.findings(area, strict=False, **{axis: limit + area["warningMarginMeters"] + 0.01})
+        assert not is_error
+
+    def test_below_a_millimetre_past_the_limit_passes_like_the_rule_book(self, area):
+        assert self.findings(area, reach=area["widthMeters"] / 2 + 0.0004) == []
+
+    def test_both_sides_report_on_their_own(self, area):
+        far = area["widthMeters"] + area["heightMeters"]
+        assert len(self.findings(area, reach=far, height=far)) == 2
+
+
 class TestMaterialRules:
     def test_any_material_named_skin_is_left_out(self):
         assert avatar_limitations.is_skin_material("AvatarSkin_MAT")

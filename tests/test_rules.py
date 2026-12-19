@@ -62,6 +62,10 @@ class TestProvenance:
         assert {"horizontalWarnMeters", "horizontalErrorMeters", "verticalWarnMeters", "verticalErrorMeters"} <= set(
             manifest["emote"]["rootMotion"]
         )
+        assert {"widthMeters", "heightMeters", "warningMarginMeters", "minVisibleMeters", "maxVertices"} <= set(
+            manifest["emote"]["propArea"]
+        )
+        assert "propMaxTriangles" in manifest["emote"]
         assert {"emoteBytes", "emoteModelHeadroomBytes"} <= set(manifest["fileSize"])
         assert re.fullmatch(r"\d+\.\d+\.\d+", rules.rules_version())
 
