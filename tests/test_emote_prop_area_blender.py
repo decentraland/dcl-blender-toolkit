@@ -105,8 +105,8 @@ area = manifest()["emote"]["propArea"]
 side = area["widthMeters"] / 2
 
 
-def validate(keys, strict=False):
-    """keys: (frame, x, scale) for Prop_Ball; the ball's far face sits `half` past x."""
+def validate(keys, strict=False, rig_scale=()):
+    """keys: (frame, x, scale) for Prop_Ball; the ball's far face sits `half` past x. rig_scale: (frame, scale)."""
     if prop.animation_data and prop.animation_data.action:
         bpy.data.actions.remove(prop.animation_data.action)
     new_action(prop, "Throw_Prop")
@@ -114,6 +114,9 @@ def validate(keys, strict=False):
     key_pose(prop, "Prop_Root", 30)
     for frame, x, scale in keys:
         key_pose(prop, "Prop_Ball", frame, location=(x, 0, 0), scale=scale)
+    for frame, scale in rig_scale:
+        prop.scale = (scale, scale, scale)
+        prop.keyframe_insert(data_path="scale", frame=frame)
     scene.dcl_tools.emote_strict_validation = strict
     return run_emote_validation(bpy.context)
 
@@ -152,6 +155,38 @@ check("the parked prop action is measured", len(prop_findings(result, "warnings"
 check("the rig's action is restored", prop.animation_data.action is None)
 prop.animation_data.action = parked
 del throw
+
+inside = [(1, 0, 1), (30, 0, 1)]
+
+print("\nOnly what the GLB carries is measured...")
+displace = ball.modifiers.new("Displace", "DISPLACE")
+displace.strength = side * 3
+result = validate(inside, strict=True)
+check("a modifier the export does not apply is ignored", not prop_findings(result, "errors"), str(result["errors"]))
+ball.modifiers.remove(displace)
+
+ball.shape_key_add(name="Basis")
+far_key = ball.shape_key_add(name="Far")
+for point in far_key.data:
+    point.co.x += side * 3
+far_key.value = 1.0
+result = validate(inside, strict=True)
+check("shape keys are not applied, like the rule book", not prop_findings(result, "errors"), str(result["errors"]))
+ball.shape_key_clear()
+
+modifier.show_viewport = False
+result = validate(far)
+check("a skin hidden in the viewport is still followed", len(prop_findings(result, "warnings")) == 1)
+modifier.show_viewport = True
+
+print("\nThe prop rig is scaled to 0 on a frame...")
+try:
+    result = validate(inside, rig_scale=[(1, 0.0), (2, 1.0)])
+    check("a singular rig does not raise", abs(result["metrics"].get("prop_reach_m", 0) - half) < 1e-3)
+except ValueError as error:
+    check("a singular rig does not raise", False, str(error))
+validate(inside)
+prop.scale = (1, 1, 1)
 
 print("\nThe prop sits in a collection excluded from the view layer...")
 props = bpy.data.collections.new("Props")

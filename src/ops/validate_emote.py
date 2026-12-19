@@ -108,15 +108,16 @@ def prop_area_findings(reach, height, prop_area, strict_mode):
 
 
 class PropAreaMeter:
-    """The box every visible prop vertex stays in over the frames it is shown, following the rule book's prop bounds:
-    a part drawn smaller than min_visible (a prop parked at scale 0 until it appears) is not measured."""
+    """The box every visible prop vertex stays in over the frames it is fed, measured on what the GLB carries: the mesh
+    as saved (no other modifiers, no shape keys) skinned by its armature. A part drawn smaller than min_visible (a prop
+    parked at scale 0 until it appears) is left out, as in the rule book."""
 
     def __init__(self, meshes, min_visible):
         import numpy
 
         self.np = numpy
         self.min_visible = min_visible
-        self.parts = [self._prepare(obj) for obj in meshes]
+        self.parts = [part for part in (self._prepare(obj) for obj in meshes) if part]
         self.low = numpy.full(3, numpy.inf)
         self.high = numpy.full(3, -numpy.inf)
 
@@ -124,97 +125,76 @@ class PropAreaMeter:
         np = self.np
         mesh = obj.data
         count = len(mesh.vertices)
+        if not count:
+            return None
         rest = np.empty(count * 3)
         mesh.vertices.foreach_get("co", rest)
         rest = rest.reshape(count, 3)
         whole = self._extent(rest)
+        # The GLB carries the skin even when the modifier is hidden in the viewport.
         rig = next(
             (
                 modifier.object
                 for modifier in obj.modifiers
-                if modifier.type == "ARMATURE" and modifier.object and modifier.use_vertex_groups
+                if modifier.type == "ARMATURE" and modifier.object and modifier.object.type == "ARMATURE"
             ),
             None,
         )
-        bones = []
-        influence = None
-        if rig is not None and count:
-            group_bones = {}
-            for index, group in enumerate(obj.vertex_groups):
-                bone = rig.data.bones.get(group.name)
-                if bone is not None and bone.use_deform:
-                    group_bones[index] = len(bones)
-                    bones.append(group.name)
-            influence = np.zeros((count, max(len(bones), 1)), dtype=bool)
-            for vertex in mesh.vertices:
-                for element in vertex.groups:
-                    column = group_bones.get(element.group)
-                    if column is not None and element.weight > 0:
-                        influence[vertex.index, column] = True
+        deform = [bone.name for bone in rig.data.bones if bone.use_deform] if rig else []
+        if not deform:
+            return {"object": obj, "rest": rest, "rig": None, "bones": [], "extents": [whole], "weights": None}
+        column = {name: index for index, name in enumerate(deform)}
+        groups = {index: column.get(group.name) for index, group in enumerate(obj.vertex_groups)}
+        weights = np.zeros((count, len(deform)))
+        for vertex in mesh.vertices:
+            for element in vertex.groups:
+                bone = groups.get(element.group)
+                if bone is not None and element.weight > 0:
+                    weights[vertex.index, bone] += element.weight
+        # Like the rule book, a vertex no bone holds follows the skin's first joint.
+        weights[weights.sum(axis=1) == 0, 0] = 1.0
+        weights /= weights.sum(axis=1, keepdims=True)
+        used = np.flatnonzero(weights.any(axis=0))
+        weights = weights[:, used]
         extents = []
-        for column in range(len(bones)):
-            own = self._extent(rest[influence[:, column]])
+        for index in range(len(used)):
+            own = self._extent(rest[weights[:, index] > 0])
             # A bone holding a single vertex spans nothing, so its own size would always read as hidden.
             extents.append(own if own >= self.min_visible else whole)
-        return {
-            "object": obj,
-            "count": count,
-            "whole": whole,
-            "rig": rig,
-            "bones": bones,
-            "extents": extents,
-            "influence": influence,
-        }
+        bones = [deform[index] for index in used]
+        return {"object": obj, "rest": rest, "rig": rig, "bones": bones, "extents": extents, "weights": weights}
 
     def _extent(self, points):
         if len(points) == 0:
             return 0.0
         return float((points.max(axis=0) - points.min(axis=0)).max())
 
-    def _scale(self, matrix):
-        return max(matrix.col[axis].to_3d().length for axis in range(3))
-
-    def add_frame(self, depsgraph):
+    def add_frame(self):
         np = self.np
         for part in self.parts:
-            evaluated = part["object"].evaluated_get(depsgraph)
-            world = evaluated.matrix_world
-            mesh = evaluated.to_mesh()
-            try:
-                count = len(mesh.vertices)
-                coords = np.empty(count * 3)
-                mesh.vertices.foreach_get("co", coords)
-            finally:
-                evaluated.to_mesh_clear()
-            if not count:
-                continue
-            matrix = np.array(world)
-            points = coords.reshape(count, 3) @ matrix[:3, :3].T + matrix[:3, 3]
-            object_shown = self._scale(world) * part["whole"] > self.min_visible
-            if part["rig"] is None or count != part["count"]:
-                shown = np.full(count, object_shown)
+            world = part["object"].matrix_world
+            rig = part["rig"]
+            if rig is None:
+                matrices = [world]
             else:
-                rig = part["rig"]
-                to_mesh = rig.matrix_world.inverted() @ world
-                visible = np.array(
-                    [
-                        self._scale(
-                            rig.matrix_world
-                            @ rig.pose.bones[name].matrix
-                            @ rig.data.bones[name].matrix_local.inverted()
-                            @ to_mesh
-                        )
-                        * extent
-                        > self.min_visible
-                        for name, extent in zip(part["bones"], part["extents"], strict=True)
-                    ]
-                    or [False],
-                    dtype=bool,
-                )
-                influence = part["influence"]
-                weighted = influence.any(axis=1)
-                shown = np.where(weighted, (influence & visible).any(axis=1), object_shown)
-            points = points[shown]
+                # inverted_safe: a rig scaled to 0 to hide the prop is singular.
+                to_mesh = rig.matrix_world.inverted_safe() @ world
+                matrices = [
+                    rig.matrix_world
+                    @ rig.pose.bones[name].matrix
+                    @ rig.data.bones[name].matrix_local.inverted_safe()
+                    @ to_mesh
+                    for name in part["bones"]
+                ]
+            stack = np.array([np.array(matrix) for matrix in matrices])
+            scales = np.linalg.norm(stack[:, :3, :3], axis=1).max(axis=1)
+            visible = scales * np.array(part["extents"]) > self.min_visible
+            moved = np.einsum("bij,nj->bni", stack[:, :3, :3], part["rest"]) + stack[:, None, :3, 3]
+            if part["weights"] is None:
+                points = moved[0] if visible[0] else moved[0][:0]
+            else:
+                weights = part["weights"]
+                points = np.einsum("nb,bni->ni", weights, moved)[((weights > 0) & visible).any(axis=1)]
             if len(points):
                 self.low = np.minimum(self.low, points.min(axis=0))
                 self.high = np.maximum(self.high, points.max(axis=0))
@@ -418,23 +398,25 @@ def run_emote_validation(context):
 
     if marker is not None or prop_meter is not None:
         reference = None
-        # Play what the export plays: each prop rig's paired action, with parked NLA strips muted.
-        apply_action_assignments(action_assignments)
-        nla_mute_cache = mute_armature_nla_strips([armature, *prop_armatures])
+        nla_mute_cache = []
         view_layer_undo = []
         hidden_props = []
-        if prop_meter is not None:
-            # An excluded or viewport-disabled object is not evaluated, and the export makes it available anyway.
-            view_layer_undo = prepare_view_layer_for_export(context.view_layer, [*prop_armatures, *prop_meshes])
-            hidden_props = [obj for obj in (*prop_armatures, *prop_meshes) if obj.hide_viewport]
-            for obj in hidden_props:
-                obj.hide_viewport = False
-            context.view_layer.update()
         try:
+            # Play what the export plays: each prop rig's paired action, with parked NLA strips muted.
+            apply_action_assignments(action_assignments)
+            nla_mute_cache = mute_armature_nla_strips([armature, *prop_armatures])
+            if prop_meter is not None:
+                # An excluded or viewport-disabled object has no up-to-date pose, and the export makes it available.
+                view_layer_undo = prepare_view_layer_for_export(context.view_layer, [*prop_armatures, *prop_meshes])
+                for obj in (*prop_armatures, *prop_meshes):
+                    if obj.hide_viewport:
+                        obj.hide_viewport = False
+                        hidden_props.append(obj)
+                context.view_layer.update()
             for frame in range(start_frame, end_frame + 1):
                 context.scene.frame_set(frame)
                 if prop_meter is not None:
-                    prop_meter.add_frame(context.evaluated_depsgraph_get())
+                    prop_meter.add_frame()
                 if marker is None:
                     continue
                 position = pose_bone_world_location(armature, marker)
