@@ -105,13 +105,13 @@ area = manifest()["emote"]["propArea"]
 side = area["widthMeters"] / 2
 
 
-def validate(keys, strict=False, rig_scale=()):
+def validate(keys, strict=False, rig_scale=(), root_x=0.0):
     """keys: (frame, x, scale) for Prop_Ball; the ball's far face sits `half` past x. rig_scale: (frame, scale)."""
     if prop.animation_data and prop.animation_data.action:
         bpy.data.actions.remove(prop.animation_data.action)
     new_action(prop, "Throw_Prop")
-    key_pose(prop, "Prop_Root", 1)
-    key_pose(prop, "Prop_Root", 30)
+    key_pose(prop, "Prop_Root", 1, location=(root_x, 0, 0))
+    key_pose(prop, "Prop_Root", 30, location=(root_x, 0, 0))
     for frame, x, scale in keys:
         key_pose(prop, "Prop_Ball", frame, location=(x, 0, 0), scale=scale)
     for frame, scale in rig_scale:
@@ -178,6 +178,12 @@ modifier.show_viewport = False
 result = validate(far)
 check("a skin hidden in the viewport is still followed", len(prop_findings(result, "warnings")) == 1)
 modifier.show_viewport = True
+
+ball.vertex_groups.clear()
+result = validate(inside, strict=True, root_x=side * 3)
+check("a mesh with no weights is not skinned, like the export", not prop_findings(result, "errors"), str(result))
+group = ball.vertex_groups.new(name="Prop_Ball")
+group.add(range(len(corners)), 1.0, "REPLACE")
 
 print("\nThe prop rig is scaled to 0 on a frame...")
 try:

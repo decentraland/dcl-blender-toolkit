@@ -140,9 +140,10 @@ class PropAreaMeter:
             ),
             None,
         )
+        unskinned = {"object": obj, "rest": rest, "rig": None, "bones": [], "extents": [whole], "weights": None}
         deform = [bone.name for bone in rig.data.bones if bone.use_deform] if rig else []
         if not deform:
-            return {"object": obj, "rest": rest, "rig": None, "bones": [], "extents": [whole], "weights": None}
+            return unskinned
         column = {name: index for index, name in enumerate(deform)}
         groups = {index: column.get(group.name) for index, group in enumerate(obj.vertex_groups)}
         weights = np.zeros((count, len(deform)))
@@ -151,7 +152,10 @@ class PropAreaMeter:
                 bone = groups.get(element.group)
                 if bone is not None and element.weight > 0:
                     weights[vertex.index, bone] += element.weight
-        # Like the rule book, a vertex no bone holds follows the skin's first joint.
+        # With no weight at all the exporter writes no skin, so the mesh stays where its object is.
+        if not weights.any():
+            return unskinned
+        # Like the rule book, a vertex no bone holds in a skinned mesh follows the skin's first joint.
         weights[weights.sum(axis=1) == 0, 0] = 1.0
         weights /= weights.sum(axis=1, keepdims=True)
         used = np.flatnonzero(weights.any(axis=0))
@@ -379,7 +383,8 @@ def run_emote_validation(context):
     if prop_vertices > prop_area["maxVertices"]:
         push(
             f"The props have {prop_vertices} vertices, too many for the Builder to check where they go, so it rejects "
-            f"the emote. Simplify them to the limit for props, {limits['propMaxTriangles']} triangles.",
+            f"the emote. Simplify them to the limit for props, {limits['propMaxTriangles']} triangles (approximate: "
+            "counted on the Blender mesh, the GLB usually has more because vertices split on UV seams and sharp edges).",
             is_error=strict_mode,
         )
     elif prop_vertices:
