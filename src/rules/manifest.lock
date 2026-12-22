@@ -1,8 +1,8 @@
 {
   "package": "@dcl-regenesislabs/wearable-validator",
-  "packageVersion": "0.9.1",
-  "rulesVersion": "0.8.9",
-  "sha256": "c86a286089a4b54dd26647940cbd30fe1d5e666b96facb3abbdac72f133d22cc",
-  "syncedAt": "2026-12-07T12:57:10Z",
-  "source": "https://registry.npmjs.org/@dcl-regenesislabs/wearable-validator/0.9.1"
+  "packageVersion": "0.10.0",
+  "rulesVersion": "0.8.10",
+  "sha256": "9b1fc42c762a6e31ae8e41f41d871f7f4213572eb4761f05a526bc496b872884",
+  "syncedAt": "2026-12-22T18:31:30Z",
+  "source": "https://registry.npmjs.org/@dcl-regenesislabs/wearable-validator/0.10.0"
 }
