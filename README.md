@@ -209,6 +209,8 @@ make sync-rules    # vendor the latest published manifest (updates src/rules/man
 make check-rules   # warn when the published manifest differs from the vendored copy (informational, runs in CI)
 ```
 
+The Builder runs most of its checks when you upload an item. After you publish the collection, an automated review runs all of them, including some the toolkit does not cover. [Automatic Review](https://docs.decentraland.org/creator/wearables-and-emotes/publishing-collections/automatic-review) in the creator docs lists every check, whether it is an error or a warning, and how to fix it.
+
 ## Development
 
 ### Prerequisites
