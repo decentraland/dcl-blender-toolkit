@@ -204,12 +204,12 @@ emote), the active or selected rig gets the new `_Prop` action, otherwise the fi
 
 The wearable and emote limits the toolkit checks (triangles, materials, textures, fps, frame count, file sizes, root motion, prop area) are not written into the code. They are read from `src/rules/manifest.json`, a vendored copy of the rule book published as [`@dcl-regenesislabs/wearable-validator`](https://www.npmjs.com/package/@dcl-regenesislabs/wearable-validator), which is what the Builder and the curation job run. The panel shows the rules version in use.
 
-The Builder runs these checks, and others the toolkit does not, when you upload an item and again after you publish the collection. [Automatic Review](https://docs.decentraland.org/creator/wearables-and-emotes/publishing-collections/automatic-review) in the creator docs lists every check, whether it is an error or a warning, and how to fix it.
-
 ```bash
 make sync-rules    # vendor the latest published manifest (updates src/rules/manifest.json and manifest.lock)
 make check-rules   # warn when the published manifest differs from the vendored copy (informational, runs in CI)
 ```
+
+The Builder runs most of its checks when you upload an item. After you publish the collection, an automated review runs all of them, including some the toolkit does not cover. [Automatic Review](https://docs.decentraland.org/creator/wearables-and-emotes/publishing-collections/automatic-review) in the creator docs lists every check, whether it is an error or a warning, and how to fix it.
 
 ## Development
 
